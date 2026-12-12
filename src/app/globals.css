@@ -1,26 +1,76 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Serene Clinical Color System (PDF Section 2.1) */
+  --canvas: #ffffff;
+  --ice: #f4f8fa;
+  --navy: #0f2942;
+  --navy-muted: #1e293b;
+  --teal: #0d9488;
+  --teal-hover: #0f766e;
+  --mint: #f0fdfa;
+  --sky: #0284c7;
+
+  /* Semantic Status Colors */
+  --emerald: #047857;
+  --amber: #b45309;
+  --crimson: #be123c;
+
+  /* Borders, Geometry & Layout Sizes (PDF Sections 2.1, 04, 15.3) */
+  --border-clinical: #e2e8f0;
+  --radius-card: 12px;
+  --topbar-height: 36px;
+  --header-height: 72px;
+  --touch-target-min: 44px;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-canvas: var(--canvas);
+  --color-ice: var(--ice);
+  --color-navy: var(--navy);
+  --color-navy-muted: var(--navy-muted);
+  --color-teal: var(--teal);
+  --color-teal-hover: var(--teal-hover);
+  --color-mint: var(--mint);
+  --color-sky: var(--sky);
+  --color-emerald: var(--emerald);
+  --color-amber: var(--amber);
+  --color-crimson: var(--crimson);
+  --color-border-clinical: var(--border-clinical);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --radius-card: var(--radius-card);
+  --spacing-topbar: var(--topbar-height);
+  --spacing-header: var(--header-height);
+  --spacing-touch: var(--touch-target-min);
+
+  --font-sans: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--canvas);
+  color: var(--navy);
+  font-family: var(--font-sans);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom 4px sleek scrollbars (PDF Section 2.1) */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--ice);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-clinical);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--teal);
 }
