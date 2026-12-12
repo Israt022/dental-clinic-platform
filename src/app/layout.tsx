@@ -4,6 +4,7 @@ import { ClinicalTopbar } from "@/components/layout/ClinicalTopbar";
 import { StickyHeader } from "@/components/layout/StickyHeader";
 import { ClinicFooter } from "@/components/layout/ClinicFooter";
 import { MobileQuickBookBar } from "@/components/layout/MobileQuickBookBar";
+import { MotionProvider } from "@/components/shared/MotionProvider";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -25,11 +26,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${plusJakartaSans.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col pb-16 md:pb-0">
-        <ClinicalTopbar />
-        <StickyHeader />
-        <main className="flex-1">{children}</main>
-        <ClinicFooter />
-        <MobileQuickBookBar />
+        <MotionProvider>
+          <ClinicalTopbar />
+          <StickyHeader />
+          <main className="flex-1">{children}</main>
+          <ClinicFooter />
+          <MobileQuickBookBar />
+        </MotionProvider>
       </body>
     </html>
   );

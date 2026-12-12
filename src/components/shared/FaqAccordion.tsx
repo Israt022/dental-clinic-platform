@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import type { ServiceFaq } from "@/types/clinic";
 
 interface FaqAccordionProps {
@@ -34,11 +35,21 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
                 strokeWidth={1.5}
               />
             </button>
-            {isOpen && (
-              <div className="border-t border-border-clinical bg-ice/60 px-5 py-3.5 text-sm leading-relaxed text-navy-muted">
-                {item.answer}
-              </div>
-            )}
+            <AnimatePresence initial={false}>
+              {isOpen && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden border-t border-border-clinical bg-ice/60"
+                >
+                  <div className="px-5 py-3.5 text-sm leading-relaxed text-navy-muted">
+                    {item.answer}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         );
       })}

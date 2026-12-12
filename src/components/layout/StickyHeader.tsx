@@ -10,6 +10,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { CLINIC_BRAND } from "@/data/clinic";
 import { DENTAL_SERVICES } from "@/data/services";
 import type { ServiceCategory } from "@/types/clinic";
@@ -84,9 +85,16 @@ export function StickyHeader() {
               />
             </button>
 
-            {megaMenuOpen && (
-              <div className="absolute left-0 top-full w-[560px] pt-2">
-                <div className="rounded-card border border-border-clinical bg-canvas p-5 shadow-lg">
+            <AnimatePresence>
+              {megaMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 6 }}
+                  transition={{ duration: 0.2 }}
+                  className="absolute left-0 top-full w-[560px] pt-2"
+                >
+                  <div className="rounded-card border border-border-clinical bg-canvas p-5 shadow-lg">
                   <div className="mb-3 flex items-center justify-between border-b border-border-clinical pb-2.5">
                     <span className="text-xs font-semibold uppercase tracking-wider text-navy-muted/70">
                       Treatments by Specialty
@@ -130,9 +138,10 @@ export function StickyHeader() {
                       );
                     })}
                   </div>
-                </div>
-              </div>
-            )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           {NAV_LINKS.map((link) => (
@@ -184,8 +193,15 @@ export function StickyHeader() {
       </div>
 
       {/* Mobile / Tablet Slide-Over Drawer */}
-      {mobileMenuOpen && (
-        <div className="border-t border-border-clinical bg-canvas px-4 py-4 lg:hidden">
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+            className="border-t border-border-clinical bg-canvas px-4 py-4 lg:hidden"
+          >
           <nav aria-label="Mobile Navigation" className="space-y-1">
             <Link
               href="/services"
@@ -224,8 +240,9 @@ export function StickyHeader() {
               <span>Book Appointment</span>
             </Link>
           </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }
