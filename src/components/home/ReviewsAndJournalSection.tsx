@@ -1,8 +1,15 @@
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Clock, Star } from "lucide-react";
+import { ArrowRight, Clock, Star } from "lucide-react";
 import { SectionHeading } from "@/components/shared/SectionHeading";
 import { BLOG_ARTICLES } from "@/data/blog";
 import { DEMO_PATIENT_REVIEWS } from "@/data/clinic";
+
+const ARTICLE_IMAGES: Record<string, string> = {
+  "how-3d-cbct-improves-implant-safety": "/images/blog/cbct-scan.jpg",
+  "clear-aligners-vs-ceramic-braces": "/images/blog/aligners-vs-braces.jpg",
+  "post-root-canal-care-checklist": "/images/blog/post-op-care.jpg",
+};
 
 export function ReviewsAndJournalSection() {
   const latestArticles = BLOG_ARTICLES.slice(0, 3);
@@ -76,16 +83,17 @@ export function ReviewsAndJournalSection() {
                 key={article.id}
                 className="flex flex-col justify-between overflow-hidden rounded-card border border-border-clinical bg-canvas"
               >
-                <div className="flex aspect-video items-center justify-center border-b border-border-clinical bg-mint/60 p-4 text-center">
-                  <div className="space-y-1.5">
-                    <BookOpen
-                      className="mx-auto h-6 w-6 text-teal"
-                      strokeWidth={1.5}
-                    />
-                    <p className="text-xs font-medium text-navy-muted/75">
-                      {article.imagePlaceholderLabel}
-                    </p>
-                  </div>
+                <div className="relative aspect-video w-full overflow-hidden border-b border-border-clinical bg-mint/60">
+                  <Image
+                    src={
+                      ARTICLE_IMAGES[article.slug] ??
+                      "/images/blog/cbct-scan.jpg"
+                    }
+                    alt={article.title}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover"
+                  />
                 </div>
 
                 <div className="flex flex-1 flex-col justify-between p-5">

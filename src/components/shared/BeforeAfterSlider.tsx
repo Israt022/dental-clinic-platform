@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeftRight, Clock, ShieldCheck } from "lucide-react";
 import { DOCTORS } from "@/data/doctors";
@@ -20,27 +21,34 @@ export function BeforeAfterSlider({ item }: BeforeAfterSliderProps) {
       {/* 16:10 Exact Alignment Comparison Frame (PDF Section 2.2) */}
       <div className="relative aspect-[16/10] w-full select-none overflow-hidden bg-ice">
         {/* After Layer (Full Width) */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-mint p-6 text-center">
-          <span className="rounded-full bg-emerald/15 px-3 py-1 text-xs font-semibold text-emerald">
-            After (Demo Frame)
-          </span>
-          <p className="mt-2 max-w-xs text-xs font-medium text-navy-muted/80">
-            {item.afterPlaceholderLabel}
-          </p>
+        <div className="absolute inset-0 bg-mint">
+          <Image
+            src="/images/cases/smile-after.jpg"
+            alt={`Illustrative demo after visual for ${item.title}`}
+            fill
+            sizes="(max-width: 1024px) 100vw, 50vw"
+            className="object-cover"
+          />
         </div>
 
         {/* Before Layer (Clipped by splitPercent) */}
         <div
-          className="absolute inset-0 flex flex-col items-center justify-center bg-ice p-6 text-center"
+          className="absolute inset-0 bg-ice"
           style={{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }}
         >
-          <span className="rounded-full bg-navy/10 px-3 py-1 text-xs font-semibold text-navy">
-            Before (Demo Frame)
-          </span>
-          <p className="mt-2 max-w-xs text-xs font-medium text-navy-muted/80">
-            {item.beforePlaceholderLabel}
-          </p>
+          <Image
+            src="/images/cases/smile-before.jpg"
+            alt={`Illustrative demo before visual for ${item.title}`}
+            fill
+            sizes="(max-width: 1024px) 100vw, 50vw"
+            className="object-cover"
+          />
         </div>
+
+        {/* Illustrative Demo Notice */}
+        <span className="pointer-events-none absolute left-3 top-3 rounded bg-navy/85 px-2 py-0.5 text-[10px] font-medium text-canvas">
+          Illustrative Demo Visual
+        </span>
 
         {/* Vertical Divider Line & Handle */}
         <div

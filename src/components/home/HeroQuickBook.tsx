@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowRight,
   Calendar,
   MapPin,
-  ShieldCheck,
   Sparkles,
   Stethoscope,
 } from "lucide-react";
@@ -73,19 +73,20 @@ export function HeroQuickBook() {
             </div>
           </div>
 
-          {/* Right 16:9 Clinic Hero Placeholder (PDF Sec 2.2) */}
+          {/* Right 16:9 Clinic Hero Image (PDF Sec 2.2) */}
           <div className="lg:col-span-6">
-            <div className="relative flex aspect-video w-full flex-col items-center justify-center overflow-hidden rounded-card border border-border-clinical bg-canvas p-6 text-center shadow-sm">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-mint text-teal ring-1 ring-teal/20">
-                <ShieldCheck className="h-7 w-7" strokeWidth={1.5} />
+            <div className="relative aspect-video w-full overflow-hidden rounded-card border border-border-clinical bg-canvas shadow-sm">
+              <Image
+                src="/images/hero/clinic-hero.jpg"
+                alt="Modern sterile dental operatory with dental chair and clinical equipment"
+                fill
+                priority
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover"
+              />
+              <span className="absolute bottom-3 left-3 rounded bg-navy/85 px-2.5 py-1 text-[11px] font-medium text-canvas">
+                16:9 Clinical Operatory (Illustrative Demo)
               </span>
-              <p className="mt-4 text-sm font-bold text-navy">
-                16:9 Clinic Operatory &amp; 3D CBCT Hero Placeholder
-              </p>
-              <p className="mt-1 max-w-md text-xs text-navy-muted/75">
-                Spec: 2400×1350px+ (5000K–5600K bright neutral daylight) sterile
-                operatory &amp; digital scanner photography.
-              </p>
             </div>
           </div>
         </div>

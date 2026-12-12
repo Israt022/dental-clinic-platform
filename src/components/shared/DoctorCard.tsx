@@ -1,24 +1,39 @@
+import Image from "next/image";
 import Link from "next/link";
-import { CalendarCheck, Star, UserRound } from "lucide-react";
+import { CalendarCheck, Star } from "lucide-react";
 import type { Doctor } from "@/types/clinic";
+
+const DOCTOR_PORTRAITS: Record<string, string> = {
+  "dr-ariful-hassan": "/images/doctors/doctor-1.jpg",
+  "dr-nadia-rahman": "/images/doctors/doctor-2.jpg",
+  "dr-tariq-mahmud": "/images/doctors/doctor-3.jpg",
+  "dr-farhana-kabir": "/images/doctors/doctor-4.jpg",
+};
 
 interface DoctorCardProps {
   doctor: Doctor;
 }
 
 export function DoctorCard({ doctor }: DoctorCardProps) {
+  const portraitSrc =
+    DOCTOR_PORTRAITS[doctor.slug] ?? "/images/doctors/doctor-1.jpg";
+
   return (
     <article className="flex flex-col overflow-hidden rounded-card border border-border-clinical bg-canvas transition-colors hover:border-teal/50">
-      {/* 4:5 Portrait Placeholder (PDF Section 2.2) */}
-      <div className="relative flex aspect-[4/5] flex-col items-center justify-center border-b border-border-clinical bg-ice p-4 text-center">
-        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-canvas text-teal ring-1 ring-border-clinical">
-          <UserRound className="h-8 w-8" strokeWidth={1.5} />
-        </span>
-        <p className="mt-3 text-xs font-medium text-navy-muted/75">
-          {doctor.portraitPlaceholderLabel}
-        </p>
-        <span className="mt-2 rounded-full bg-mint px-2.5 py-0.5 text-[11px] font-semibold text-teal ring-1 ring-teal/20">
+      {/* 4:5 Portrait Frame (PDF Section 2.2) */}
+      <div className="relative aspect-[4/5] w-full overflow-hidden border-b border-border-clinical bg-ice">
+        <Image
+          src={portraitSrc}
+          alt={`Illustrative demo portrait for ${doctor.name}`}
+          fill
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          className="object-cover"
+        />
+        <span className="absolute left-3 top-3 rounded-full bg-mint/95 px-2.5 py-0.5 text-[11px] font-semibold text-teal ring-1 ring-teal/20">
           {doctor.specialty}
+        </span>
+        <span className="absolute bottom-2.5 left-2.5 rounded bg-navy/80 px-2 py-0.5 text-[10px] font-medium text-canvas">
+          Demo Portrait
         </span>
       </div>
 
