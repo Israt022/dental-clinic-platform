@@ -25,35 +25,77 @@ export default function LoginPage() {
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [otpSent, setOtpSent] = useState(false);
+    const [otp, setOtp] = useState("");
+
+
 
     const handleSubmit = async (
         event: React.FormEvent<HTMLFormElement>
     ) => {
         event.preventDefault();
-
         setError("");
-
-        if (method !== "email") {
-            setError("Phone OTP login is not implemented yet.");
-            return;
-        }
 
         const formData = new FormData(event.currentTarget);
 
-        const email = formData.get("email") as string;
-        const password = formData.get("password") as string;
-
         try {
             setLoading(true);
+
+            if (method === "phone") {
+                const phone = String(formData.get("phone") || "").trim();
+
+                const endpoint = otpSent ? "otp/verify" : "otp/send";
+
+                const body = otpSent
+                    ? { phone, token: otp.trim() }
+                    : { phone };
+
+                const response = await fetch(
+                    `${process.env.NEXT_PUBLIC_API_URL}/auth/${endpoint}`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify(body),
+                    }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    throw new Error(result.message || "Phone login failed.");
+                }
+
+                if (!otpSent) {
+                    setOtpSent(true);
+                    return;
+                }
+
+                localStorage.setItem(
+                    "phoneOtpAccessToken",
+                    result.data.accessToken
+                );
+
+                localStorage.setItem(
+                    "phoneOtpUser",
+                    JSON.stringify(result.data.user)
+                );
+
+                router.replace("/");
+                router.refresh();
+                return;
+            }
+
+            const email = String(formData.get("email") || "");
+            const password = String(formData.get("password") || "");
 
             const { error } = await supabase.auth.signInWithPassword({
                 email: email.trim().toLowerCase(),
                 password,
             });
 
-            if (error) {
-                throw error;
-            }
+            if (error) throw error;
 
             router.replace("/");
             router.refresh();
@@ -68,6 +110,7 @@ export default function LoginPage() {
             setLoading(false);
         }
     };
+
     const handleGoogleLogin = async () => {
         try {
             setLoading(true);
@@ -222,29 +265,76 @@ export default function LoginPage() {
                                 </div>
                             </>
                         ) : (
+
                             /* Phone OTP */
-                            <div>
-                                <label
-                                    htmlFor="phone"
-                                    className="mb-2 block text-sm font-semibold text-navy"
-                                >
-                                    Phone Number
-                                </label>
+                            <div className="space-y-4">
+                                <div>
+                                    <label
+                                        htmlFor="phone"
+                                        className="mb-2 block text-sm font-semibold text-navy"
+                                    >
+                                        Phone Number
+                                    </label>
 
-                                <input
-                                    id="phone"
-                                    name="phone"
-                                    type="tel"
-                                    placeholder="+880 1XXXXXXXXX"
-                                    autoComplete="tel"
-                                    required
-                                    className="w-full rounded-xl border border-border-clinical bg-white px-4 py-3.5 text-sm text-navy outline-none transition placeholder:text-navy-muted/60 focus:border-teal focus:ring-2 focus:ring-teal/10"
-                                />
+                                    <input
+                                        id="phone"
+                                        name="phone"
+                                        type="tel"
+                                        placeholder="+880 1XXXXXXXXX"
+                                        autoComplete="tel"
+                                        required
+                                        readOnly={otpSent}
+                                        className="w-full rounded-xl border border-border-clinical bg-white px-4 py-3.5 text-sm text-navy outline-none transition placeholder:text-navy-muted/60 focus:border-teal focus:ring-2 focus:ring-teal/10 read-only:bg-ice"
+                                    />
+                                </div>
 
-                                <p className="mt-2 text-xs leading-5 text-navy-muted">
-                                    We will send a verification code to your phone.
+                                {otpSent && (
+                                    <div>
+                                        <label
+                                            htmlFor="otp"
+                                            className="mb-2 block text-sm font-semibold text-navy"
+                                        >
+                                            Verification Code
+                                        </label>
+
+                                        <input
+                                            id="otp"
+                                            name="otp"
+                                            type="text"
+                                            inputMode="numeric"
+                                            maxLength={6}
+                                            placeholder="Enter 6-digit OTP"
+                                            value={otp}
+                                            onChange={(e) =>
+                                                setOtp(e.target.value.replace(/\D/g, ""))
+                                            }
+                                            required
+                                            className="w-full rounded-xl border border-border-clinical bg-white px-4 py-3.5 text-sm text-navy outline-none transition placeholder:text-navy-muted/60 focus:border-teal focus:ring-2 focus:ring-teal/10"
+                                        />
+                                    </div>
+                                )}
+
+                                <p className="text-xs leading-5 text-navy-muted">
+                                    {otpSent
+                                        ? "Enter the 6-digit verification code shown in the development server terminal."
+                                        : "We will generate a verification code for your registered phone number."}
                                 </p>
+
+                                {otpSent && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setOtpSent(false);
+                                            setOtp("");
+                                            setError("");
+                                        }}
+                                        className="text-xs font-semibold text-teal hover:underline"
+                                    >
+                                        Change phone number
+                                    </button>
+                                )}
                             </div>
+
                         )}
 
                         {/* Submit */}
@@ -254,10 +344,12 @@ export default function LoginPage() {
                             className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-teal/90"
                         >
                             {loading
-                                ? "Signing In..."
+                                ? "Please wait..."
                                 : method === "email"
                                     ? "Sign In"
-                                    : "Send OTP"}
+                                    : otpSent
+                                        ? "Verify OTP"
+                                        : "Send OTP"}
                             <ArrowRight size={17} />
                         </button>
                         {error && (
