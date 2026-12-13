@@ -2,6 +2,8 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import {
     ArrowRight,
@@ -19,11 +21,76 @@ type LoginMethod = "email" | "phone";
 export default function LoginPage() {
     const [method, setMethod] = useState<LoginMethod>("email");
     const [showPassword, setShowPassword] = useState(false);
+    const router = useRouter();
 
-    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
+
+    const handleSubmit = async (
+        event: React.FormEvent<HTMLFormElement>
+    ) => {
         event.preventDefault();
 
-        // Future: Login API / OTP authentication logic
+        setError("");
+
+        if (method !== "email") {
+            setError("Phone OTP login is not implemented yet.");
+            return;
+        }
+
+        const formData = new FormData(event.currentTarget);
+
+        const email = formData.get("email") as string;
+        const password = formData.get("password") as string;
+
+        try {
+            setLoading(true);
+
+            const { error } = await supabase.auth.signInWithPassword({
+                email: email.trim().toLowerCase(),
+                password,
+            });
+
+            if (error) {
+                throw error;
+            }
+
+            router.replace("/");
+            router.refresh();
+
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Login failed. Please try again."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+    const handleGoogleLogin = async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const { error } = await supabase.auth.signInWithOAuth({
+                provider: "google",
+                options: {
+                    redirectTo: `${window.location.origin}/auth/callback`,
+                },
+            });
+
+            if (error) {
+                throw error;
+            }
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Google login failed. Please try again."
+            );
+            setLoading(false);
+        }
     };
 
     return (
@@ -183,11 +250,21 @@ export default function LoginPage() {
                         {/* Submit */}
                         <button
                             type="submit"
+                            disabled={loading}
                             className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-teal/90"
                         >
-                            {method === "email" ? "Sign In" : "Send OTP"}
+                            {loading
+                                ? "Signing In..."
+                                : method === "email"
+                                    ? "Sign In"
+                                    : "Send OTP"}
                             <ArrowRight size={17} />
                         </button>
+                        {error && (
+                            <p className="text-sm text-red-500" role="alert">
+                                {error}
+                            </p>
+                        )}
                     </form>
 
                     {/* Divider */}
@@ -202,10 +279,12 @@ export default function LoginPage() {
                     {/* Google Login */}
                     <button
                         type="button"
-                        className="flex w-full items-center justify-center gap-3 rounded-xl border border-border-clinical px-5 py-3.5 text-sm font-semibold text-navy transition hover:bg-ice"
+                        onClick={handleGoogleLogin}
+                        disabled={loading}
+                        className="flex w-full items-center justify-center gap-3 rounded-xl border border-border-clinical px-5 py-3.5 text-sm font-semibold text-navy transition hover:bg-ice disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         <FcGoogle size={20} />
-                        Continue with Google
+                        {loading ? "Connecting..." : "Continue with Google"}
                     </button>
 
                     {/* Guest Booking Lookup */}

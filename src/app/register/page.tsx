@@ -31,6 +31,9 @@ type RegisterFormData = {
 export default function RegisterPage() {
     const [step, setStep] = useState(1);
     const [showPassword, setShowPassword] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [statusMessage, setStatusMessage] = useState("");
+    const [errorMessage, setErrorMessage] = useState("");
 
     const [formData, setFormData] = useState<RegisterFormData>({
         fullName: "",
@@ -57,16 +60,103 @@ export default function RegisterPage() {
         }));
     };
 
-    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = async (
+        event: React.FormEvent<HTMLFormElement>
+    ) => {
         event.preventDefault();
+
+        setErrorMessage("");
+        setStatusMessage("");
 
         if (step === 1) {
             setStep(2);
             return;
         }
 
-        // Future: Connect patient registration API here.
-        // formData contains personal and medical information.
+        try {
+            setIsSubmitting(true);
+
+            const genderMap: Record<string, string> = {
+                male: "Male",
+                female: "Female",
+                other: "Other",
+                "prefer-not-to-say": "PreferNotToSay",
+            };
+
+            const medicalConditions = {
+                hasBloodPressure:
+                    formData.medicalConditions === "blood-pressure" ||
+                    formData.medicalConditions === "both",
+
+                hasDiabetes:
+                    formData.medicalConditions === "diabetes" ||
+                    formData.medicalConditions === "both",
+            };
+
+            const payload = {
+                name: formData.fullName.trim(),
+                email: formData.email.trim().toLowerCase(),
+                phone: formData.phone.trim(),
+                password: formData.password,
+                dateOfBirth: formData.dob,
+                gender: genderMap[formData.gender],
+
+                drugAllergies:
+                    formData.allergies === "yes"
+                        ? formData.allergyDetails.trim()
+                        : formData.allergies === "no"
+                            ? "None reported"
+                            : "Unknown",
+
+                hasBloodPressure: medicalConditions.hasBloodPressure,
+                hasDiabetes: medicalConditions.hasDiabetes,
+
+                isPregnant:
+                    formData.pregnancy === "yes"
+                        ? true
+                        : formData.pregnancy === "no"
+                            ? false
+                            : null,
+
+                currentMedications: formData.medications.trim() || null,
+                privacyConsent: formData.privacyConsent,
+            };
+
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+
+            if (!apiUrl) {
+                throw new Error("API URL is not configured.");
+            }
+
+            const response = await fetch(`${apiUrl}/users/register`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Registration failed.");
+            }
+
+            setStatusMessage(
+                result.data.requiresEmailVerification
+                    ? "Registration successful! Please check your email to verify your account."
+                    : "Registration successful! You can now sign in."
+            );
+
+        } catch (error) {
+            setErrorMessage(
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong. Please try again."
+            );
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     return (
@@ -115,15 +205,15 @@ export default function RegisterPage() {
                         <div className="flex gap-2">
                             <div
                                 className={`h-1.5 flex-1 rounded-full ${step >= 1
-                                        ? "bg-teal"
-                                        : "bg-border-clinical"
+                                    ? "bg-teal"
+                                    : "bg-border-clinical"
                                     }`}
                             />
 
                             <div
                                 className={`h-1.5 flex-1 rounded-full ${step >= 2
-                                        ? "bg-teal"
-                                        : "bg-border-clinical"
+                                    ? "bg-teal"
+                                    : "bg-border-clinical"
                                     }`}
                             />
                         </div>
@@ -170,7 +260,7 @@ export default function RegisterPage() {
                                         id="phone"
                                         type="tel"
                                         autoComplete="tel"
-                                        placeholder="+880 1XXXXXXXXX"
+                                        placeholder="+8801XXXXXXXXX"
                                         value={formData.phone}
                                         onChange={(e) =>
                                             updateField("phone", e.target.value)
@@ -395,7 +485,7 @@ export default function RegisterPage() {
                                         </option>
                                         <option value="diabetes">Diabetes</option>
                                         <option value="both">Both</option>
-                                        <option value="other">Other / Not sure</option>
+                                        {/* <option value="other">Other / Not sure</option> */}
                                     </select>
                                 </div>
 
@@ -476,7 +566,17 @@ export default function RegisterPage() {
                                 </label>
                             </>
                         )}
+                        {errorMessage && (
+                            <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">
+                                {errorMessage}
+                            </p>
+                        )}
 
+                        {statusMessage && (
+                            <p className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700">
+                                {statusMessage}
+                            </p>
+                        )}
                         {/* Navigation Buttons */}
                         <div className="flex gap-3 pt-2">
                             {step === 2 && (
@@ -492,9 +592,14 @@ export default function RegisterPage() {
 
                             <button
                                 type="submit"
+                                disabled={isSubmitting}
                                 className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-teal px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-teal/90"
                             >
-                                {step === 1 ? "Continue" : "Create Account"}
+                                {isSubmitting
+                                    ? "Creating Account..."
+                                    : step === 1
+                                        ? "Continue"
+                                        : "Create Account"}
                                 <ArrowRight size={17} />
                             </button>
                         </div>
