@@ -23,6 +23,7 @@ export default function AuthCallbackPage() {
             data: { subscription },
         } = supabase.auth.onAuthStateChange((event, session) => {
             if (event === "PASSWORD_RECOVERY" && session) {
+                sessionStorage.setItem("passwordRecoveryPending", "true");
                 redirect("/reset-password");
                 return;
             }
@@ -33,6 +34,7 @@ export default function AuthCallbackPage() {
         });
 
         const verifySession = async () => {
+            if (isRedirecting) return;
             const { data, error } = await supabase.auth.getSession();
 
             if (error) {

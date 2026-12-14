@@ -82,6 +82,8 @@ export default function LoginPage() {
                     JSON.stringify(result.data.user)
                 );
 
+                window.dispatchEvent(new Event("patient-auth-changed"));
+
                 router.replace("/");
                 router.refresh();
                 return;

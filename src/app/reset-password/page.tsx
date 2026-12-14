@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -27,6 +27,26 @@ export default function ResetPasswordPage() {
 
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState("");
+    const [isRecoveryReady, setIsRecoveryReady] = useState(false);
+
+    useEffect(() => {
+        const verifyRecoverySession = async () => {
+            const isRecoveryFlow =
+                sessionStorage.getItem("passwordRecoveryPending") === "true";
+
+            const { data, error } = await supabase.auth.getSession();
+
+            if (!isRecoveryFlow || error || !data.session) {
+                sessionStorage.removeItem("passwordRecoveryPending");
+                router.replace("/forgot-password");
+                return;
+            }
+
+            setIsRecoveryReady(true);
+        };
+
+        verifyRecoverySession();
+    }, [router]);
 
     // Password Requirements
     const requirements = [
@@ -57,6 +77,7 @@ export default function ResetPasswordPage() {
     const passwordsMatch =
         confirmPassword.length > 0 && password === confirmPassword;
 
+
     const handleSubmit = async (
         event: React.FormEvent<HTMLFormElement>
     ) => {
@@ -77,46 +98,37 @@ export default function ResetPasswordPage() {
         setIsLoading(true);
 
         try {
-            const {
-                data: { session },
-                error: sessionError,
-            } = await supabase.auth.getSession();
+            const { data: sessionData, error: sessionError } =
+                await supabase.auth.getSession();
 
-            if (sessionError || !session) {
+            if (sessionError || !sessionData.session) {
                 throw new Error(
                     "Your password reset session is invalid or expired. Please request a new reset link."
                 );
             }
 
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+            // Update password using the current Supabase session.
+            const { error: updateError } =
+                await supabase.auth.updateUser({ password });
 
-            if (!apiUrl) {
-                throw new Error("API URL is not configured.");
+            if (updateError) {
+                throw new Error(updateError.message);
             }
 
-            const response = await fetch(
-                `${apiUrl.replace(/\/$/, "")}/auth/reset-password`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${session.access_token}`,
-                    },
-                    body: JSON.stringify({ password }),
-                }
-            );
+            // Revoke all sessions across devices.
+            const { error: signOutError } =
+                await supabase.auth.signOut({ scope: "global" });
 
-            const result = await response.json();
-
-            if (!response.ok) {
+            if (signOutError) {
                 throw new Error(
-                    result.message || "Unable to reset password."
+                    "Password changed, but global sign-out failed. Please contact support."
                 );
             }
 
-            await supabase.auth.signOut();
+            sessionStorage.removeItem("passwordRecoveryPending");
 
             router.replace("/login?password-reset=success");
+            router.refresh();
         } catch (error) {
             setError(
                 error instanceof Error
@@ -127,6 +139,7 @@ export default function ResetPasswordPage() {
             setIsLoading(false);
         }
     };
+
 
     return (
         <main className="min-h-screen bg-white">
@@ -323,7 +336,12 @@ export default function ResetPasswordPage() {
                             {/* Submit */}
                             <button
                                 type="submit"
-                                disabled={!isPasswordValid || !passwordsMatch || isLoading}
+                                disabled={
+                                    !isRecoveryReady ||
+                                    !isPasswordValid ||
+                                    !passwordsMatch ||
+                                    isLoading
+                                }
                                 className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal px-5 text-sm font-semibold text-white transition-colors hover:bg-teal/90 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 {isLoading ? "Resetting password..." : "Reset password"}
