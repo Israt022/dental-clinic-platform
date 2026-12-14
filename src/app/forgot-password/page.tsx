@@ -3,46 +3,68 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
     ArrowLeft,
     ArrowRight,
     Mail,
-    Phone,
     ShieldCheck,
+    CheckCircle2,
 } from "lucide-react";
 
 import ForgotPasswordForm from "@/components/auth/ui/ForgotPasswordForm";
 
-type Method = "email" | "phone";
-
 export default function ForgotPasswordPage() {
-    const router = useRouter();
+    const [email, setEmail] = useState("");
+    const [isLoading, setIsLoading] = useState(false);
+    const [isSubmitted, setIsSubmitted] = useState(false);
+    const [error, setError] = useState("");
 
-    const [method, setMethod] = useState<Method>("email");
-    const [contact, setContact] = useState("");
-    const [otp, setOtp] = useState("");
-    const [otpSent, setOtpSent] = useState(false);
-
-    const handleSendCode = (event: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = async (
+        event: React.FormEvent<HTMLFormElement>
+    ) => {
         event.preventDefault();
 
-        // Future: Send verification OTP through backend API.
-        setOtpSent(true);
-    };
+        setError("");
+        setIsLoading(true);
 
-    const handleVerify = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
+        try {
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL;
 
-        if (otp.length === 6) {
-            // Future: Verify OTP through backend API.
-            router.push("/reset-password");
+            if (!apiUrl) {
+                throw new Error("API URL is not configured.");
+            }
+
+            const response = await fetch(
+                `${apiUrl.replace(/\/$/, "")}/auth/forgot-password`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        email: email.trim(),
+                    }),
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.message || "Unable to send password reset link."
+                );
+            }
+
+            setIsSubmitted(true);
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong. Please try again."
+            );
+        } finally {
+            setIsLoading(false);
         }
-    };
-
-    const handleMethodChange = (newMethod: Method) => {
-        setMethod(newMethod);
-        setContact("");
     };
 
     return (
@@ -77,150 +99,105 @@ export default function ForgotPasswordPage() {
                             </h1>
 
                             <p className="mt-3 text-sm leading-6 text-navy-muted">
-                                No worries. Enter your registered email or phone
-                                number and we&apos;ll help you recover your account.
+                                No worries. Enter your registered email
+                                address and we&apos;ll send you a password
+                                reset link.
                             </p>
                         </div>
 
-                        {!otpSent ? (
-                            <form onSubmit={handleSendCode} className="space-y-6">
-
-                                {/* Verification Method */}
+                        {!isSubmitted ? (
+                            <form
+                                onSubmit={handleSubmit}
+                                className="space-y-6"
+                            >
+                                {/* Email Input */}
                                 <div>
-                                    <label className="mb-3 block text-sm font-semibold text-navy">
-                                        Choose verification method
+                                    <label
+                                        htmlFor="email"
+                                        className="mb-2 block text-sm font-semibold text-navy"
+                                    >
+                                        Email address
                                     </label>
 
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <button
-                                            type="button"
-                                            onClick={() => handleMethodChange("email")}
-                                            className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors ${method === "email"
-                                                    ? "border-teal bg-mint text-teal"
-                                                    : "border-border-clinical text-navy-muted hover:border-teal"
-                                                }`}
-                                        >
-                                            <Mail size={17} />
-                                            Email
-                                        </button>
+                                    <div className="relative">
+                                        <Mail
+                                            size={18}
+                                            className="absolute left-4 top-1/2 -translate-y-1/2 text-navy-muted"
+                                        />
 
-                                        <button
-                                            type="button"
-                                            onClick={() => handleMethodChange("phone")}
-                                            className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors ${method === "phone"
-                                                    ? "border-teal bg-mint text-teal"
-                                                    : "border-border-clinical text-navy-muted hover:border-teal"
-                                                }`}
-                                        >
-                                            <Phone size={17} />
-                                            Phone
-                                        </button>
+                                        <input
+                                            id="email"
+                                            type="email"
+                                            value={email}
+                                            onChange={(event) =>
+                                                setEmail(event.target.value)
+                                            }
+                                            placeholder="you@example.com"
+                                            autoComplete="email"
+                                            required
+                                            disabled={isLoading}
+                                            className="h-12 w-full rounded-xl border border-border-clinical bg-white pl-11 pr-4 text-sm text-navy outline-none transition-colors placeholder:text-navy-muted/60 focus:border-teal disabled:opacity-60"
+                                        />
                                     </div>
                                 </div>
 
-                                {/* Contact Input */}
-                                <div>
-                                    <label
-                                        htmlFor="contact"
-                                        className="mb-2 block text-sm font-semibold text-navy"
+                                {/* Error Message */}
+                                {error && (
+                                    <p
+                                        role="alert"
+                                        className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
                                     >
-                                        {method === "email"
-                                            ? "Email address"
-                                            : "Phone number"}
-                                    </label>
+                                        {error}
+                                    </p>
+                                )}
 
-                                    <input
-                                        id="contact"
-                                        type={method === "email" ? "email" : "tel"}
-                                        value={contact}
-                                        onChange={(event) =>
-                                            setContact(event.target.value)
-                                        }
-                                        placeholder={
-                                            method === "email"
-                                                ? "you@example.com"
-                                                : "+880 1XXXXXXXXX"
-                                        }
-                                        required
-                                        className="h-12 w-full rounded-xl border border-border-clinical bg-white px-4 text-sm text-navy outline-none transition-colors placeholder:text-navy-muted/60 focus:border-teal"
-                                    />
-                                </div>
-
-                                {/* Send Code */}
+                                {/* Submit */}
                                 <button
                                     type="submit"
-                                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal px-5 text-sm font-semibold text-white transition-colors hover:bg-teal/90"
+                                    disabled={isLoading || !email.trim()}
+                                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal px-5 text-sm font-semibold text-white transition-colors hover:bg-teal/90 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                    Send verification code
-                                    <ArrowRight size={17} />
+                                    {isLoading
+                                        ? "Sending reset link..."
+                                        : "Send reset link"}
+
+                                    {!isLoading && <ArrowRight size={17} />}
                                 </button>
                             </form>
                         ) : (
-                            <form onSubmit={handleVerify} className="space-y-6">
+                            /* Success State */
+                            <div className="space-y-6">
+                                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+                                    <div className="mb-3 flex items-center gap-2 text-emerald-700">
+                                        <CheckCircle2 size={21} />
 
-                                {/* OTP Sent Information */}
-                                <div className="rounded-xl border border-border-clinical bg-ice p-4">
-                                    <p className="text-sm text-navy-muted">
-                                        Verification code sent to:
+                                        <p className="text-sm font-semibold">
+                                            Check your email
+                                        </p>
+                                    </div>
+
+                                    <p className="text-sm leading-6 text-navy-muted">
+                                        If an account exists with this email
+                                        address, a password reset link has
+                                        been sent.
                                     </p>
 
-                                    <p className="mt-1 break-all text-sm font-semibold text-navy">
-                                        {contact}
+                                    <p className="mt-3 break-all text-sm font-semibold text-navy">
+                                        {email}
                                     </p>
                                 </div>
 
-                                {/* OTP Input */}
-                                <div>
-                                    <label
-                                        htmlFor="otp"
-                                        className="mb-2 block text-sm font-semibold text-navy"
-                                    >
-                                        6-digit verification code
-                                    </label>
-
-                                    <input
-                                        id="otp"
-                                        type="text"
-                                        inputMode="numeric"
-                                        autoComplete="one-time-code"
-                                        maxLength={6}
-                                        pattern="[0-9]{6}"
-                                        value={otp}
-                                        onChange={(event) =>
-                                            setOtp(
-                                                event.target.value
-                                                    .replace(/\D/g, "")
-                                                    .slice(0, 6)
-                                            )
-                                        }
-                                        placeholder="000000"
-                                        required
-                                        className="h-14 w-full rounded-xl border border-border-clinical bg-white px-4 text-center text-xl font-bold tracking-[0.5em] text-navy outline-none transition-colors placeholder:text-navy-muted/40 focus:border-teal"
-                                    />
-                                </div>
-
-                                {/* Verify */}
-                                <button
-                                    type="submit"
-                                    disabled={otp.length !== 6}
-                                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal px-5 text-sm font-semibold text-white transition-colors hover:bg-teal/90 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    Verify & Continue
-                                    <ArrowRight size={17} />
-                                </button>
-
-                                {/* Change Contact */}
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        setOtpSent(false);
-                                        setOtp("");
+                                        setIsSubmitted(false);
+                                        setEmail("");
                                     }}
                                     className="w-full text-center text-sm font-semibold text-teal hover:underline"
                                 >
-                                    Change {method === "email" ? "email" : "phone number"}
+                                    Try another email
                                 </button>
-                            </form>
+                            </div>
                         )}
 
                         {/* Login Link */}

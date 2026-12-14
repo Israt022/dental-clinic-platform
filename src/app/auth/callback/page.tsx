@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -10,19 +9,55 @@ export default function AuthCallbackPage() {
     const [error, setError] = useState("");
 
     useEffect(() => {
-        const handleCallback = async () => {
-            const { error } = await supabase.auth.getSession();
+        let isRedirecting = false;
+
+        const redirect = (path: string) => {
+            if (isRedirecting) return;
+
+            isRedirecting = true;
+            router.replace(path);
+            router.refresh();
+        };
+
+        const {
+            data: { subscription },
+        } = supabase.auth.onAuthStateChange((event, session) => {
+            if (event === "PASSWORD_RECOVERY" && session) {
+                redirect("/reset-password");
+                return;
+            }
+
+            if (event === "SIGNED_IN" && session) {
+                redirect("/");
+            }
+        });
+
+        const verifySession = async () => {
+            const { data, error } = await supabase.auth.getSession();
 
             if (error) {
                 setError(error.message);
                 return;
             }
 
-            router.replace("/");
-            router.refresh();
+            if (!data.session) {
+                setError("Authentication session could not be established.");
+                return;
+            }
+
+            const { data: authData, error: userError } =
+                await supabase.auth.getUser();
+
+            if (userError || !authData.user) {
+                setError("Unable to verify your account.");
+            }
         };
 
-        handleCallback();
+        verifySession();
+
+        return () => {
+            subscription.unsubscribe();
+        };
     }, [router]);
 
     return (
@@ -30,7 +65,7 @@ export default function AuthCallbackPage() {
             {error ? (
                 <p className="text-red-500">{error}</p>
             ) : (
-                <p>Completing Google login...</p>
+                <p>Completing authentication...</p>
             )}
         </div>
     );

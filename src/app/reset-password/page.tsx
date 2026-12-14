@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 
 import ResetPasswordForm from "@/components/auth/ui/ResetPasswordForm";
+import { supabase } from "@/lib/supabase";
 
 export default function ResetPasswordPage() {
     const router = useRouter();
@@ -24,6 +24,9 @@ export default function ResetPasswordPage() {
     const [confirmPassword, setConfirmPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState("");
 
     // Password Requirements
     const requirements = [
@@ -54,12 +57,74 @@ export default function ResetPasswordPage() {
     const passwordsMatch =
         confirmPassword.length > 0 && password === confirmPassword;
 
-    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = async (
+        event: React.FormEvent<HTMLFormElement>
+    ) => {
         event.preventDefault();
 
-        if (isPasswordValid && passwordsMatch) {
-            // Future: Connect password reset API here.
-            router.push("/login");
+        setError("");
+
+        if (!isPasswordValid) {
+            setError("Please meet all password requirements.");
+            return;
+        }
+
+        if (!passwordsMatch) {
+            setError("Passwords do not match.");
+            return;
+        }
+
+        setIsLoading(true);
+
+        try {
+            const {
+                data: { session },
+                error: sessionError,
+            } = await supabase.auth.getSession();
+
+            if (sessionError || !session) {
+                throw new Error(
+                    "Your password reset session is invalid or expired. Please request a new reset link."
+                );
+            }
+
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+
+            if (!apiUrl) {
+                throw new Error("API URL is not configured.");
+            }
+
+            const response = await fetch(
+                `${apiUrl.replace(/\/$/, "")}/auth/reset-password`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${session.access_token}`,
+                    },
+                    body: JSON.stringify({ password }),
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.message || "Unable to reset password."
+                );
+            }
+
+            await supabase.auth.signOut();
+
+            router.replace("/login?password-reset=success");
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong. Please try again."
+            );
+        } finally {
+            setIsLoading(false);
         }
     };
 
@@ -173,8 +238,8 @@ export default function ResetPasswordPage() {
 
                                             <span
                                                 className={`text-xs ${item.valid
-                                                        ? "text-teal"
-                                                        : "text-navy-muted"
+                                                    ? "text-teal"
+                                                    : "text-navy-muted"
                                                     }`}
                                             >
                                                 {item.label}
@@ -236,8 +301,8 @@ export default function ResetPasswordPage() {
                                 {confirmPassword.length > 0 && (
                                     <p
                                         className={`mt-2 text-xs ${passwordsMatch
-                                                ? "text-teal"
-                                                : "text-red-500"
+                                            ? "text-teal"
+                                            : "text-red-500"
                                             }`}
                                     >
                                         {passwordsMatch
@@ -246,15 +311,23 @@ export default function ResetPasswordPage() {
                                     </p>
                                 )}
                             </div>
+                            {error && (
+                                <div
+                                    role="alert"
+                                    className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
+                                >
+                                    {error}
+                                </div>
+                            )}
 
                             {/* Submit */}
                             <button
                                 type="submit"
-                                disabled={!isPasswordValid || !passwordsMatch}
+                                disabled={!isPasswordValid || !passwordsMatch || isLoading}
                                 className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal px-5 text-sm font-semibold text-white transition-colors hover:bg-teal/90 disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                                Reset password
-                                <ArrowRight size={17} />
+                                {isLoading ? "Resetting password..." : "Reset password"}
+                                {!isLoading && <ArrowRight size={17} />}
                             </button>
                         </form>
 
