@@ -7,20 +7,32 @@ import type { SlotPeriod } from "@/types/clinic";
 
 const PERIODS: SlotPeriod[] = ["Morning", "Afternoon", "Evening"];
 
+interface Dentist {
+  id: string;
+  name: string;
+  avatar: string | null;
+  email: string | null;
+  phone: string | null;
+}
+
 interface DoctorSlotStepProps {
-  selectedDoctorSlug: string;
+  doctors: Dentist[];
+  isLoadingDoctors: boolean;
+  selectedDoctorId: string;
   selectedDate: string;
   selectedSlotTime: string;
   totalDurationMins: number;
   bufferMins: number;
-  onSelectDoctor: (slug: string) => void;
+  onSelectDoctor: (id: string) => void;
   onSelectDate: (date: string) => void;
   onSelectSlot: (time: string) => void;
   errorMessage?: string;
 }
 
 export function DoctorSlotStep({
-  selectedDoctorSlug,
+  doctors,
+  isLoadingDoctors,
+  selectedDoctorId,
   selectedDate,
   selectedSlotTime,
   totalDurationMins,
@@ -30,12 +42,13 @@ export function DoctorSlotStep({
   onSelectSlot,
   errorMessage,
 }: DoctorSlotStepProps) {
-  const activeDoctor =
-    DOCTORS.find((d) => d.slug === selectedDoctorSlug) ?? DOCTORS[0];
+
+  const scheduleDoctor = DOCTORS[0];
 
   const activeDay =
-    activeDoctor.weeklySchedule.find((day) => day.dateLabel === selectedDate) ??
-    activeDoctor.weeklySchedule[0];
+    scheduleDoctor.weeklySchedule.find(
+      (day) => day.dateLabel === selectedDate
+    ) ?? scheduleDoctor.weeklySchedule[0];
 
   return (
     <div className="space-y-6">
@@ -43,44 +56,55 @@ export function DoctorSlotStep({
       <div className="rounded-card border border-border-clinical bg-canvas p-5">
         <h2 className="flex items-center gap-2 text-lg font-bold text-navy">
           <UserRound className="h-5 w-5 text-teal" strokeWidth={1.5} />
-          1. Choose Specialist (Demo Profiles)
+          1. Choose Specialist
         </h2>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {DOCTORS.map((doc) => {
-            const active = activeDoctor.slug === doc.slug;
-            return (
-              <button
-                key={doc.id}
-                type="button"
-                onClick={() => {
-                  onSelectDoctor(doc.slug);
-                  onSelectDate(doc.weeklySchedule[0].dateLabel);
-                  onSelectSlot("");
-                }}
-                aria-pressed={active}
-                className={`min-h-touch rounded-card border p-4 text-left transition-colors ${
-                  active
+        {isLoadingDoctors ? (
+          <p className="mt-4 text-sm text-navy-muted">
+            Loading doctors...
+          </p>
+        ) : doctors.length === 0 ? (
+          <p className="mt-4 text-sm text-crimson">
+            No doctors available.
+          </p>
+        ) : (
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {doctors.map((doc) => {
+              const active = selectedDoctorId === doc.id;
+
+              return (
+                <button
+                  key={doc.id}
+                  type="button"
+                  onClick={() => onSelectDoctor(doc.id)}
+                  aria-pressed={active}
+                  className={`min-h-touch rounded-card border p-4 text-left transition-colors ${active
                     ? "border-teal bg-mint"
                     : "border-border-clinical bg-ice hover:border-teal/50"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-navy">
-                    {doc.name}
-                  </span>
-                  <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-semibold text-teal ring-1 ring-border-clinical">
-                    {doc.specialty}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-sky">{doc.credentials}</p>
-                <p className="mt-2 text-[11px] font-semibold text-emerald tabular-nums">
-                  {doc.demoNextSlotLabel}
-                </p>
-              </button>
-            );
-          })}
-        </div>
+                    }`}
+                >
+                  <div className="flex items-center gap-3">
+                    {doc.avatar ? (
+                      <img
+                        src={doc.avatar}
+                        alt={doc.name}
+                        className="h-10 w-10 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-mint text-teal">
+                        <UserRound className="h-5 w-5" />
+                      </div>
+                    )}
+
+                    <span className="text-sm font-bold text-navy">
+                      {doc.name}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Date & Mock Live Slot Grid */}
@@ -105,7 +129,7 @@ export function DoctorSlotStep({
 
         {/* Date Tabs */}
         <div className="mt-4 flex flex-wrap gap-2">
-          {activeDoctor.weeklySchedule.map((day) => {
+          {scheduleDoctor.weeklySchedule.map((day) => {
             const isSelected = activeDay.dateLabel === day.dateLabel;
             return (
               <button
@@ -115,11 +139,10 @@ export function DoctorSlotStep({
                   onSelectDate(day.dateLabel);
                   onSelectSlot("");
                 }}
-                className={`min-h-touch rounded-lg border px-4 py-2 text-left transition-colors ${
-                  isSelected
-                    ? "border-teal bg-mint text-navy"
-                    : "border-border-clinical bg-ice text-navy-muted hover:border-teal/50"
-                }`}
+                className={`min-h-touch rounded-lg border px-4 py-2 text-left transition-colors ${isSelected
+                  ? "border-teal bg-mint text-navy"
+                  : "border-border-clinical bg-ice text-navy-muted hover:border-teal/50"
+                  }`}
               >
                 <span className="block text-xs font-bold">{day.dayLabel}</span>
                 <span className="block text-[11px] tabular-nums opacity-80">
@@ -132,7 +155,7 @@ export function DoctorSlotStep({
 
         {/* Morning / Afternoon / Evening Slot Groups */}
         <motion.div
-          key={`${activeDoctor.slug}-${activeDay.dateLabel}`}
+          key={`${selectedDoctorId}-${activeDay.dateLabel}`}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
@@ -173,11 +196,10 @@ export function DoctorSlotStep({
                         whileTap={{ scale: 0.97 }}
                         onClick={() => onSelectSlot(slot.time)}
                         aria-pressed={isSelected}
-                        className={`min-h-touch rounded-lg border px-4 text-xs font-semibold tabular-nums transition-colors ${
-                          isSelected
-                            ? "border-teal bg-teal text-canvas"
-                            : "border-teal/35 bg-mint text-teal hover:bg-teal hover:text-canvas"
-                        }`}
+                        className={`min-h-touch rounded-lg border px-4 text-xs font-semibold tabular-nums transition-colors ${isSelected
+                          ? "border-teal bg-teal text-canvas"
+                          : "border-teal/35 bg-mint text-teal hover:bg-teal hover:text-canvas"
+                          }`}
                       >
                         {slot.time}
                       </motion.button>

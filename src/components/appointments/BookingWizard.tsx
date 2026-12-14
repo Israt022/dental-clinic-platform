@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -20,8 +20,53 @@ import type { BookingDraft } from "@/types/clinic";
 
 const BUFFER_MINS = 10;
 
+interface Dentist {
+  id: string;
+  name: string;
+  avatar: string | null;
+  email: string | null;
+  phone: string | null;
+}
+
 export function BookingWizard() {
   const searchParams = useSearchParams();
+  const [doctors, setDoctors] = useState<Dentist[]>([]);
+  const [isLoadingDoctors, setIsLoadingDoctors] = useState(true);
+  const [selectedDoctorId, setSelectedDoctorId] = useState("");
+  const [doctorFetchError, setDoctorFetchError] = useState("");
+
+  useEffect(() => {
+    async function fetchDoctors() {
+      try {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/appointments/doctors`
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Failed to fetch doctors.");
+        }
+
+        setDoctors(result.data);
+
+        if (result.data.length > 0) {
+          setSelectedDoctorId(result.data[0].id);
+          setDraft((prev) => ({
+            ...prev,
+            doctorId: result.data[0].id,
+          }));
+        }
+      } catch (error) {
+        console.error("DOCTOR FETCH ERROR:", error);
+        setDoctorFetchError("Unable to load doctors. Please try again.");
+      } finally {
+        setIsLoadingDoctors(false);
+      }
+    }
+
+    fetchDoctors();
+  }, []);
 
   const initialDraft = useMemo((): {
     draft: BookingDraft;
@@ -41,7 +86,7 @@ export function BookingWizard() {
     const doctorObj = validDoctor ?? DOCTORS[0];
     const defaultDate =
       paramDate &&
-      doctorObj.weeklySchedule.some((day) => day.dateLabel === paramDate)
+        doctorObj.weeklySchedule.some((day) => day.dateLabel === paramDate)
         ? paramDate
         : doctorObj.weeklySchedule[0].dateLabel;
 
@@ -56,6 +101,7 @@ export function BookingWizard() {
         isGeneralExam: false,
         branchId: validBranch ? validBranch.id : CLINIC_BRANCHES[0].id,
         doctorSlug: doctorObj.slug,
+        doctorId: "",
         selectedDate: defaultDate,
         selectedSlotTime: paramTime ?? "",
         patientName: "",
@@ -250,14 +296,21 @@ export function BookingWizard() {
 
               {currentStep === 2 && (
                 <DoctorSlotStep
-                  selectedDoctorSlug={draft.doctorSlug}
+                  doctors={doctors}
+                  isLoadingDoctors={isLoadingDoctors}
+                  selectedDoctorId={selectedDoctorId}
                   selectedDate={draft.selectedDate}
                   selectedSlotTime={draft.selectedSlotTime}
                   totalDurationMins={totalDurationMins}
                   bufferMins={BUFFER_MINS}
-                  onSelectDoctor={(doctorSlug) =>
-                    setDraft((prev) => ({ ...prev, doctorSlug }))
-                  }
+                  onSelectDoctor={(doctorId) => {
+                    setSelectedDoctorId(doctorId);
+                    setDraft((prev) => ({
+                      ...prev,
+                      doctorId,
+                      selectedSlotTime: "",
+                    }));
+                  }}
                   onSelectDate={(selectedDate) =>
                     setDraft((prev) => ({ ...prev, selectedDate }))
                   }
@@ -265,7 +318,7 @@ export function BookingWizard() {
                     setStepError("");
                     setDraft((prev) => ({ ...prev, selectedSlotTime }));
                   }}
-                  errorMessage={stepError}
+                  errorMessage={stepError || doctorFetchError}
                 />
               )}
 

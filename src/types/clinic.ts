@@ -167,6 +167,7 @@ export interface BookingDraft {
   isGeneralExam: boolean;
   branchId: string;
   doctorSlug: string;
+  doctorId: string; // Add this
   selectedDate: string;
   selectedSlotTime: string;
   patientName: string;
