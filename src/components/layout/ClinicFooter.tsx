@@ -12,6 +12,7 @@ import {
   Siren,
 } from "lucide-react";
 import { CLINIC_BRANCHES, CLINIC_BRAND } from "@/data/clinic";
+import { usePathname } from "next/navigation";
 
 export function ClinicFooter() {
   const [callbackPhone, setCallbackPhone] = useState("");
@@ -20,7 +21,17 @@ export function ClinicFooter() {
   const [newsletterSent, setNewsletterSent] = useState(false);
 
   const primaryBranch = CLINIC_BRANCHES[0];
+  const pathname = usePathname();
 
+  const isDashboardRoute =
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/") ||
+    ["/admin", "/dentist", "/receptionist"].some(
+      (route) =>
+        pathname === route || pathname.startsWith(`${route}/`)
+    );
+
+  if (isDashboardRoute) return null;
   function handleCallbackSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!callbackPhone.trim()) return;

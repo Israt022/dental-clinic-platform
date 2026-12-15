@@ -4,8 +4,21 @@ import { useState } from "react";
 import Link from "next/link";
 import { Clock, MapPin, Phone, Siren } from "lucide-react";
 import { CLINIC_BRANCHES } from "@/data/clinic";
+import { usePathname } from "next/navigation";
 
 export function ClinicalTopbar() {
+  const pathname = usePathname();
+
+  const isDashboardRoute =
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/") ||
+    ["/admin", "/dentist", "/receptionist"].some(
+      (route) =>
+        pathname === route || pathname.startsWith(`${route}/`)
+    );
+
+  if (isDashboardRoute) return null;
+
   const [selectedBranchId, setSelectedBranchId] = useState<string>(
     CLINIC_BRANCHES[0].id
   );

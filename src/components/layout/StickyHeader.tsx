@@ -17,6 +17,8 @@ import { supabase } from "@/lib/supabase";
 import { CLINIC_BRAND } from "@/data/clinic";
 import { DENTAL_SERVICES } from "@/data/services";
 import type { ServiceCategory } from "@/types/clinic";
+import ClinicLogo from "@/components/layout/ClinicLogo";
+import { usePathname } from "next/navigation";
 
 const NAV_LINKS = [
   { label: "Doctors", href: "/doctors" },
@@ -43,6 +45,20 @@ export function StickyHeader() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
   const [logoutLoading, setLogoutLoading] = useState(false);
+  const [staffRole, setStaffRole] = useState("");
+
+  const pathname = usePathname();
+
+
+  const isDashboardRoute =
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/") ||
+    ["/admin", "/dentist", "/receptionist"].some(
+      (route) =>
+        pathname === route || pathname.startsWith(`${route}/`)
+    );
+
+  if (isDashboardRoute) return null;
 
   useEffect(() => {
     let mounted = true;
@@ -59,13 +75,17 @@ export function StickyHeader() {
 
       if (!mounted) return;
 
-      setIsAuthenticated(Boolean(data.session?.user) || hasPhoneOtpSession());
+      setIsAuthenticated(
+        Boolean(data.session?.user) || hasPhoneOtpSession()
+      );
+
+      setStaffRole(localStorage.getItem("staffRole") || "");
       setAuthLoading(false);
     };
-    console.log({
-      token: !!localStorage.getItem("phoneOtpAccessToken"),
-      user: !!localStorage.getItem("phoneOtpUser"),
-    });
+    // console.log({
+    //   token: !!localStorage.getItem("phoneOtpAccessToken"),
+    //   user: !!localStorage.getItem("phoneOtpUser"),
+    // });
     syncAuthState();
 
     const {
@@ -88,15 +108,14 @@ export function StickyHeader() {
     const handleStorageChange = () => {
       if (!mounted) return;
 
-      const hasPhoneOtpSession = Boolean(
-        localStorage.getItem("phoneOtpAccessToken") &&
-        localStorage.getItem("phoneOtpUser")
+      setIsAuthenticated(
+        Boolean(localStorage.getItem("phoneOtpAccessToken") &&
+          localStorage.getItem("phoneOtpUser"))
       );
 
-      setIsAuthenticated(hasPhoneOtpSession);
+      setStaffRole(localStorage.getItem("staffRole") || "");
       setAuthLoading(false);
     };
-
     window.addEventListener("storage", handleStorageChange);
 
     window.addEventListener(
@@ -174,23 +193,7 @@ export function StickyHeader() {
     <header className="sticky top-0 z-40 border-b border-border-clinical bg-canvas/95 backdrop-blur-md">
       <div className="mx-auto flex h-header max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         {/* Logo */}
-        <Link
-          href="/"
-          className="flex shrink-0 items-center gap-2.5 text-navy transition-opacity hover:opacity-90"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-card bg-mint text-teal ring-1 ring-border-clinical">
-            <ShieldPlus className="h-5 w-5" strokeWidth={1.5} />
-          </span>
-
-          <span className="leading-tight">
-            <span className="block text-base font-bold tracking-tight text-navy">
-              {CLINIC_BRAND.name}
-            </span>
-            <span className="block text-[11px] font-medium text-navy-muted/70">
-              Clinical Platform (Demo)
-            </span>
-          </span>
-        </Link>
+        <ClinicLogo />
 
         {/* Desktop Navigation */}
         <nav
@@ -298,10 +301,30 @@ export function StickyHeader() {
           {!authLoading &&
             (isAuthenticated ? (
               <>
-                <div className="inline-flex items-center gap-1.5 rounded-lg bg-ice px-2.5 py-2 text-[13px] font-medium text-navy">
-                  <UserRound className="h-4 w-4 text-teal" />
-                  Patient Account
-                </div>
+                {staffRole ? (
+                  <Link
+                    href={
+                      staffRole === "ClinicAdmin"
+                        ? "/admin"
+                        : staffRole === "Dentist"
+                          ? "/dentist"
+                          : "/receptionist"
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-ice px-2.5 py-2 text-[13px] font-semibold text-teal transition-colors hover:bg-mint"
+                  >
+                    <ShieldPlus className="h-4 w-4" />
+                    {staffRole === "ClinicAdmin"
+                      ? "Admin Dashboard"
+                      : staffRole === "Dentist"
+                        ? "Dentist Dashboard"
+                        : "Receptionist Dashboard"}
+                  </Link>
+                ) : (
+                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-ice px-2.5 py-2 text-[13px] font-medium text-navy">
+                    <UserRound className="h-4 w-4 text-teal" />
+                    Patient Account
+                  </div>
+                )}
 
                 <button
                   type="button"

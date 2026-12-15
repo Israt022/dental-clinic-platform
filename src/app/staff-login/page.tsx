@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import StaffLoginForm from "@/components/auth/ui/StaffLoginForm";
 import { supabase } from "@/lib/supabase";
+import { useRouter } from "next/navigation";
 
 type LoginStep = "credentials" | "setup" | "challenge" | "success";
 
@@ -40,6 +41,8 @@ export default function StaffLoginPage() {
     const [secret, setSecret] = useState("");
 
     const API_URL = process.env.NEXT_PUBLIC_API_URL;
+    const router = useRouter();
+    const [staffRole, setStaffRole] = useState("");
 
     const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -68,6 +71,14 @@ export default function StaffLoginPage() {
             }
 
             const session = result.data?.session as StaffSession | undefined;
+
+            const role = result.data?.user?.role;
+
+            if (!["ClinicAdmin", "Dentist", "Receptionist"].includes(role)) {
+                throw new Error("Invalid staff role.");
+            }
+
+            setStaffRole(role);
 
             if (!session?.access_token) {
                 throw new Error("Login session was not returned.");
@@ -181,11 +192,21 @@ export default function StaffLoginPage() {
                 throw new Error(sessionError.message);
             }
 
-            setStep("success");
-            setSuccessMessage(
-                "Staff authentication successful. Your secure session is active."
-            );
             setMfaCode("");
+
+            const dashboardRoutes: Record<string, string> = {
+                ClinicAdmin: "/admin",
+                Dentist: "/dentist",
+                Receptionist: "/receptionist",
+            };
+
+            const dashboardRoute = dashboardRoutes[staffRole];
+
+            if (!dashboardRoute) {
+                throw new Error("No dashboard assigned to this staff role.");
+            }
+
+            router.replace(dashboardRoute);
         } catch (err) {
             setError(
                 err instanceof Error
