@@ -69,12 +69,18 @@ export default function DashboardLayout({ children, menu = adminMenu }: Dashboar
 
             <div
                 className={[
-                    "flex min-h-dvh min-w-0 flex-col transition-[padding] duration-200 ease-out motion-reduce:transition-none",
+                    "flex h-dvh min-w-0 flex-col overflow-hidden transition-[padding] duration-200 ease-out motion-reduce:transition-none",
                     collapsed ? "md:pl-[72px]" : "md:pl-64",
                 ].join(" ")}
             >
-                <DashboardNavbar title={title} onOpenMobileMenu={() => setMobileOpen(true)} />
-                <DashboardContent>{children}</DashboardContent>
+                <DashboardNavbar
+                    title={title}
+                    onOpenMobileMenu={() => setMobileOpen(true)}
+                />
+
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                    <DashboardContent>{children}</DashboardContent>
+                </div>
             </div>
         </div>
     );

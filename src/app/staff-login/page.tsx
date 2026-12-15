@@ -195,9 +195,9 @@ export default function StaffLoginPage() {
             setMfaCode("");
 
             const dashboardRoutes: Record<string, string> = {
-                ClinicAdmin: "/admin",
-                Dentist: "/dentist",
-                Receptionist: "/receptionist",
+                ClinicAdmin: "/admin/overview",
+                Dentist: "/doctor/schedule",
+                Receptionist: "/admin/calendar",
             };
 
             const dashboardRoute = dashboardRoutes[staffRole];
@@ -206,6 +206,13 @@ export default function StaffLoginPage() {
                 throw new Error("No dashboard assigned to this staff role.");
             }
 
+            // Save staff role for navbar/dashboard UI.
+            localStorage.setItem("staffRole", staffRole);
+
+            // Notify navbar about authentication changes.
+            window.dispatchEvent(new Event("patient-auth-changed"));
+
+            // Redirect according to staff role.
             router.replace(dashboardRoute);
         } catch (err) {
             setError(

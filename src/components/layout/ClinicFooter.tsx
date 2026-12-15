@@ -23,13 +23,16 @@ export function ClinicFooter() {
   const primaryBranch = CLINIC_BRANCHES[0];
   const pathname = usePathname();
 
-  const isDashboardRoute =
-    pathname === "/dashboard" ||
-    pathname.startsWith("/dashboard/") ||
-    ["/admin", "/dentist", "/receptionist"].some(
-      (route) =>
-        pathname === route || pathname.startsWith(`${route}/`)
-    );
+  const isDashboardRoute = [
+    "/patient",
+    "/doctor",
+    "/admin",
+  ].some(
+    (route) =>
+      pathname === route || pathname.startsWith(`${route}/`)
+  );
+
+  if (isDashboardRoute) return null;
 
   if (isDashboardRoute) return null;
   function handleCallbackSubmit(e: React.FormEvent<HTMLFormElement>) {

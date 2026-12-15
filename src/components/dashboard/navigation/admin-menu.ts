@@ -3,7 +3,7 @@ import { NavItem } from "./types";
 
 // Routes from the project brief (P27–P30). "Overview" is the shared /dashboard preview page.
 export const adminMenu: NavItem[] = [
-    { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
+    { label: "Overview", href: "/admin/overview", icon: LayoutDashboard },
     { label: "Calendar", href: "/admin/calendar", icon: CalendarDays },
     { label: "Billing & CRM", href: "/admin/billing", icon: Receipt },
     { label: "Services & CMS", href: "/admin/cms", icon: LayoutTemplate },
