@@ -4,6 +4,7 @@ import { CalculatorTeaser } from "@/components/home/CalculatorTeaser";
 import { BeforeAfterSection } from "@/components/home/BeforeAfterSection";
 import { SpecialistsCarousel } from "@/components/home/SpecialistsCarousel";
 import { CareTimelineSection } from "@/components/home/CareTimelineSection";
+import { ClinicalFaqsSection } from "@/components/home/ClinicalFaqsSection";
 import { ReviewsAndJournalSection } from "@/components/home/ReviewsAndJournalSection";
 
 export default function HomePage() {
@@ -16,6 +17,7 @@ export default function HomePage() {
       <BeforeAfterSection />
       <SpecialistsCarousel />
       <CareTimelineSection />
+      <ClinicalFaqsSection />
       <ReviewsAndJournalSection />
     </>
   );
