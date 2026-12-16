@@ -10,7 +10,7 @@ import StaffInviteModal from "@/components/dashboard/admin/staff/StaffInviteModa
 
 import {
     getStaffMembers,
-    inviteStaff,
+    createStaff,
     updateStaffStatus,
     type StaffMember,
 } from "@/services/staff";
@@ -23,7 +23,6 @@ export default function StaffManagementPage() {
 
     const [loading, setLoading] = useState(true);
     const [updatingId, setUpdatingId] = useState<string | null>(null);
-
     const [isInviteOpen, setIsInviteOpen] = useState(false);
 
     const [search, setSearch] = useState("");
@@ -33,7 +32,6 @@ export default function StaffManagementPage() {
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
 
-    // Fetch current user and staff list
     const fetchStaff = useCallback(async () => {
         try {
             setLoading(true);
@@ -50,9 +48,7 @@ export default function StaffManagementPage() {
                 getStaffMembers(),
             ]);
 
-            if (userError) {
-                throw userError;
-            }
+            if (userError) throw userError;
 
             setCurrentUserId(user?.id ?? null);
             setStaff(staffData);
@@ -71,7 +67,6 @@ export default function StaffManagementPage() {
         void fetchStaff();
     }, [fetchStaff]);
 
-    // Search and filters
     const filteredStaff = useMemo(() => {
         return staff.filter((member) => {
             const searchValue = search.toLowerCase().trim();
@@ -94,7 +89,6 @@ export default function StaffManagementPage() {
         });
     }, [staff, search, role, status]);
 
-    // Statistics
     const stats = useMemo(() => ({
         total: staff.length,
         active: staff.filter((member) => member.isActive).length,
@@ -102,20 +96,24 @@ export default function StaffManagementPage() {
         dentists: staff.filter((member) => member.role === "Dentist").length,
     }), [staff]);
 
-    // Invite staff member
-    const handleInvite = async (payload: {
+    // Create staff account and send invitation email
+    const handleCreateStaff = async (payload: {
         name: string;
         email: string;
+        password: string;
         role: "Dentist" | "Receptionist";
     }) => {
-        const result = await inviteStaff(payload);
+        setError("");
+        setNotice("");
+
+        const result = await createStaff(payload);
 
         setStaff((previous) => [result.data, ...previous]);
-        setNotice("Staff invitation sent successfully.");
-        setError("");
+        setNotice(
+            result.message || "Staff account created and invitation email sent successfully.",
+        );
     };
 
-    // Activate or deactivate staff
     const handleStatusChange = async (
         id: string,
         isActive: boolean,
@@ -157,20 +155,18 @@ export default function StaffManagementPage() {
         <div className="space-y-7">
             {/* Page Header */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <div className="flex size-10 items-center justify-center rounded-xl bg-teal/10 text-teal">
-                            <Users className="size-5" />
-                        </div>
+                <div className="flex items-center gap-2">
+                    <div className="flex size-10 items-center justify-center rounded-xl bg-teal/10 text-teal">
+                        <Users className="size-5" />
+                    </div>
 
-                        <div>
-                            <h1 className="text-2xl font-bold tracking-tight text-navy">
-                                Staff Management
-                            </h1>
-                            <p className="mt-0.5 text-sm text-navy-muted">
-                                Manage your clinic team and staff access.
-                            </p>
-                        </div>
+                    <div>
+                        <h1 className="text-2xl font-bold tracking-tight text-navy">
+                            Staff Management
+                        </h1>
+                        <p className="mt-0.5 text-sm text-navy-muted">
+                            Manage your clinic team and staff access.
+                        </p>
                     </div>
                 </div>
 
@@ -188,13 +184,14 @@ export default function StaffManagementPage() {
                     <button
                         type="button"
                         onClick={() => {
+                            setError("");
                             setNotice("");
                             setIsInviteOpen(true);
                         }}
                         className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-teal px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal/90"
                     >
                         <Plus className="size-4" />
-                        Invite Staff
+                        Create Staff
                     </button>
                 </div>
             </div>
@@ -265,11 +262,11 @@ export default function StaffManagementPage() {
                 )}
             </section>
 
-            {/* Invite Modal */}
+            {/* Staff Creation Modal */}
             <StaffInviteModal
                 isOpen={isInviteOpen}
                 onClose={() => setIsInviteOpen(false)}
-                onSubmit={handleInvite}
+                onSubmit={handleCreateStaff}
             />
         </div>
     );

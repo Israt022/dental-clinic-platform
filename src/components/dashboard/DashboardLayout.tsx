@@ -6,7 +6,11 @@ import DashboardSidebar, { isActivePath } from "./DashboardSidebar";
 import DashboardNavbar from "./DashboardNavbar";
 import DashboardContent from "./DashboardContent";
 import { adminMenu } from "./navigation/admin-menu";
+import { patientMenu } from "./navigation/patient-menu";
+import { dentistMenu } from "./navigation/dentist-menu";
+import { receptionistMenu } from "./navigation/receptionist-menu";
 import { NavItem } from "./navigation/types";
+import { supabase } from "@/lib/supabase";
 
 interface DashboardLayoutProps {
     children: ReactNode;
@@ -14,7 +18,8 @@ interface DashboardLayoutProps {
     menu?: NavItem[];
 }
 
-export default function DashboardLayout({ children, menu = adminMenu }: DashboardLayoutProps) {
+export default function DashboardLayout({ children }: DashboardLayoutProps) {
+    const [menu, setMenu] = useState<NavItem[]>([]);
     const pathname = usePathname();
     const [collapsed, setCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -22,6 +27,67 @@ export default function DashboardLayout({ children, menu = adminMenu }: Dashboar
     // Brief: ≥1280px desktop = expanded; 768–1279px tablet = collapsed by default.
     useEffect(() => {
         setCollapsed(!window.matchMedia("(min-width: 1280px)").matches);
+    }, []);
+    useEffect(() => {
+        const loadMenu = async () => {
+            try {
+                const {
+                    data: { session },
+                } = await supabase.auth.getSession();
+
+                if (!session?.access_token) {
+                    setMenu([]);
+                    return;
+                }
+
+                const response = await fetch(
+                    `${process.env.NEXT_PUBLIC_API_URL}/auth/me`,
+                    {
+                        headers: {
+                            Authorization: `Bearer ${session.access_token}`,
+                        },
+                        cache: "no-store",
+                    }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    setMenu([]);
+                    return;
+                }
+
+                switch (result.data.user.role) {
+                    case "Patient":
+                        setMenu(patientMenu);
+                        break;
+                    case "Dentist":
+                        setMenu(dentistMenu);
+                        break;
+                    case "Receptionist":
+                        setMenu(receptionistMenu);
+                        break;
+                    case "ClinicAdmin":
+                        setMenu(adminMenu);
+                        break;
+                    default:
+                        setMenu([]);
+                }
+            } catch (error) {
+                console.error("SIDEBAR ROLE ERROR:", error);
+                setMenu([]);
+            }
+        };
+
+        loadMenu();
+
+        const {
+            data: { subscription },
+        } = supabase.auth.onAuthStateChange(() => {
+            loadMenu();
+        });
+
+        return () => subscription.unsubscribe();
     }, []);
 
     // Lock page scroll while the mobile drawer is open; Escape closes it.

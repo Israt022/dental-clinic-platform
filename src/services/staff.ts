@@ -64,10 +64,10 @@ export async function getStaffMembers(): Promise<StaffMember[]> {
     const result = await staffRequest<StaffMember[]>("/management");
     return result.data;
 }
-
-export async function inviteStaff(payload: {
+export async function createStaff(payload: {
     name: string;
     email: string;
+    password: string;
     role: "Dentist" | "Receptionist";
 }) {
     return staffRequest<StaffMember>("/management", {
@@ -75,7 +75,6 @@ export async function inviteStaff(payload: {
         body: JSON.stringify(payload),
     });
 }
-
 export async function updateStaffStatus(
     id: string,
     isActive: boolean,

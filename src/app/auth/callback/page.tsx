@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -9,56 +10,125 @@ export default function AuthCallbackPage() {
     const [error, setError] = useState("");
 
     useEffect(() => {
-        let isRedirecting = false;
+        let cancelled = false;
 
-        const redirect = (path: string) => {
-            if (isRedirecting) return;
+        const completeAuthentication = async () => {
+            try {
+                const url = new URL(window.location.href);
+                const hashParams = new URLSearchParams(
+                    url.hash.slice(1)
+                );
 
-            isRedirecting = true;
-            router.replace(path);
-            router.refresh();
+                const callbackError =
+                    hashParams.get("error_description");
+                const errorCode = hashParams.get("error_code");
+
+                if (callbackError) {
+                    throw new Error(
+                        `${errorCode ? `${errorCode}: ` : ""}${callbackError}`
+                    );
+                }
+
+                const code = url.searchParams.get("code");
+                const tokenHash = url.searchParams.get("token_hash");
+                const type = url.searchParams.get("type");
+
+                // PKCE callback
+                if (code) {
+                    const { error } =
+                        await supabase.auth.exchangeCodeForSession(code);
+
+                    if (error) throw error;
+                }
+
+                // Explicitly establish session from invitation hash
+                else {
+                    const accessToken =
+                        hashParams.get("access_token");
+                    const refreshToken =
+                        hashParams.get("refresh_token");
+
+                    if (accessToken && refreshToken) {
+                        const { error } =
+                            await supabase.auth.setSession({
+                                access_token: accessToken,
+                                refresh_token: refreshToken,
+                            });
+
+                        if (error) throw error;
+                    } else if (tokenHash && type) {
+                        const { error } =
+                            await supabase.auth.verifyOtp({
+                                token_hash: tokenHash,
+                                type: type as
+                                    | "invite"
+                                    | "recovery"
+                                    | "signup"
+                                    | "email",
+                            });
+
+                        if (error) throw error;
+                    }
+                }
+
+                const {
+                    data: { user },
+                    error: userError,
+                } = await supabase.auth.getUser();
+
+                if (userError) throw userError;
+
+                if (!user) {
+                    throw new Error(
+                        "Invitation verification failed. Please accept the invitation again."
+                    );
+                }
+
+                if (type === "recovery") {
+                    sessionStorage.setItem(
+                        "passwordRecoveryPending",
+                        "true"
+                    );
+
+                    if (!cancelled) {
+                        router.replace("/reset-password");
+                    }
+                    return;
+                }
+
+                const role = user.user_metadata?.role;
+
+                if (
+                    ["Dentist", "Receptionist", "ClinicAdmin"].includes(role)
+                ) {
+                    await supabase.auth.signOut({ scope: "local" });
+
+                    if (!cancelled) {
+                        router.replace("/staff-login");
+                    }
+                    return;
+                }
+
+                if (!cancelled) {
+                    router.replace("/");
+                }
+            } catch (err) {
+                console.error("AUTH CALLBACK ERROR:", err);
+
+                if (!cancelled) {
+                    setError(
+                        err instanceof Error
+                            ? err.message
+                            : "Authentication could not be completed."
+                    );
+                }
+            }
         };
 
-        const {
-            data: { subscription },
-        } = supabase.auth.onAuthStateChange((event, session) => {
-            if (event === "PASSWORD_RECOVERY" && session) {
-                sessionStorage.setItem("passwordRecoveryPending", "true");
-                redirect("/reset-password");
-                return;
-            }
-
-            if (event === "SIGNED_IN" && session) {
-                redirect("/");
-            }
-        });
-
-        const verifySession = async () => {
-            if (isRedirecting) return;
-            const { data, error } = await supabase.auth.getSession();
-
-            if (error) {
-                setError(error.message);
-                return;
-            }
-
-            if (!data.session) {
-                setError("Authentication session could not be established.");
-                return;
-            }
-
-            const { data: authData, error: userError } =
-                await supabase.auth.getUser();
-
-            if (userError || !authData.user) {
-                setError("Unable to verify your account.");
-            }
-        };
-
-        verifySession();
+        void completeAuthentication();
 
         return () => {
-            subscription.unsubscribe();
+            cancelled = true;
         };
     }, [router]);
 
@@ -67,7 +137,9 @@ export default function AuthCallbackPage() {
             {error ? (
                 <p className="text-red-500">{error}</p>
             ) : (
-                <p>Completing authentication...</p>
+                <p>
+                    Verifying invitation and completing authentication...
+                </p>
             )}
         </div>
     );

@@ -58,7 +58,7 @@ export default function DashboardSidebar({
             {/* Brand */}
             <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-border-clinical px-4">
                 <Link
-                    href="/dashboard"
+                    href={items[0]?.href ?? "/"}
                     onClick={onCloseMobile}
                     className="flex min-h-11 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
                 >
