@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { PanelLeftClose, PanelLeftOpen, Smile, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Smile, X, ChevronDown } from "lucide-react";
 import { NavItem } from "./navigation/types";
 
 interface DashboardSidebarProps {
@@ -33,6 +33,25 @@ export default function DashboardSidebar({
     const pathname = usePathname();
     const [tip, setTip] = useState<Tip | null>(null);
 
+    const [expandedMenus, setExpandedMenus] = useState<string[]>(() =>
+        items
+            .filter(
+                (item) =>
+                    item.children?.some((child) =>
+                        isActivePath(pathname, child.href)
+                    )
+            )
+            .map((item) => item.href)
+    );
+
+    const toggleSubmenu = (href: string) => {
+        setExpandedMenus((prev) =>
+            prev.includes(href)
+                ? prev.filter((item) => item !== href)
+                : [...prev, href]
+        );
+    };
+
     // Tooltip is rendered on the aside (not inside the scrolling nav) so it is never clipped.
     const showTip = (label: string) => (e: React.SyntheticEvent<HTMLElement>) => {
         if (!collapsed) return;
@@ -42,6 +61,7 @@ export default function DashboardSidebar({
         setTip({ label, top: r.top - aside.getBoundingClientRect().top + r.height / 2 });
     };
     const hideTip = () => setTip(null);
+
 
     return (
         <aside
@@ -87,28 +107,141 @@ export default function DashboardSidebar({
             >
                 <ul className="space-y-1">
                     {items.map((item) => {
-                        const active = isActivePath(pathname, item.href);
                         const Icon = item.icon;
+                        const hasChildren = !!item.children?.length;
+
+                        const active = hasChildren
+                            ? item.children!.some((child) =>
+                                isActivePath(pathname, child.href)
+                            )
+                            : isActivePath(pathname, item.href);
+
+                        const expanded =
+                            expandedMenus.includes(item.href) || active;
+
                         return (
                             <li key={item.href}>
-                                <Link
-                                    href={item.href}
-                                    onClick={onCloseMobile}
-                                    aria-current={active ? "page" : undefined}
-                                    onMouseEnter={showTip(item.label)}
-                                    onMouseLeave={hideTip}
-                                    onFocus={showTip(item.label)}
-                                    onBlur={hideTip}
-                                    className={[
-                                        "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors",
-                                        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal",
-                                        collapsed ? "md:justify-center md:px-0" : "",
-                                        active ? "bg-mint text-teal" : "text-navy-muted hover:bg-ice hover:text-navy",
-                                    ].join(" ")}
-                                >
-                                    <Icon className="size-5 shrink-0" aria-hidden />
-                                    <span className={["truncate", collapsed ? "md:hidden" : ""].join(" ")}>{item.label}</span>
-                                </Link>
+                                {hasChildren ? (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (collapsed) {
+                                                    onToggleCollapsed();
+                                                    setExpandedMenus((prev) =>
+                                                        prev.includes(item.href)
+                                                            ? prev
+                                                            : [...prev, item.href]
+                                                    );
+                                                    return;
+                                                }
+
+                                                toggleSubmenu(item.href);
+                                            }}
+                                            aria-expanded={expanded}
+                                            onMouseEnter={showTip(item.label)}
+                                            onMouseLeave={hideTip}
+                                            onFocus={showTip(item.label)}
+                                            onBlur={hideTip}
+                                            className={[
+                                                "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors",
+                                                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal",
+                                                collapsed ? "md:justify-center md:px-0" : "",
+                                                active
+                                                    ? "bg-mint text-teal"
+                                                    : "text-navy-muted hover:bg-ice hover:text-navy",
+                                            ].join(" ")}
+                                        >
+                                            <Icon className="size-5 shrink-0" aria-hidden />
+
+                                            <span
+                                                className={[
+                                                    "flex-1 truncate text-left",
+                                                    collapsed ? "md:hidden" : "",
+                                                ].join(" ")}
+                                            >
+                                                {item.label}
+                                            </span>
+
+                                            <ChevronDown
+                                                className={[
+                                                    "size-4 shrink-0 transition-transform",
+                                                    expanded ? "rotate-180" : "",
+                                                    collapsed ? "md:hidden" : "",
+                                                ].join(" ")}
+                                                aria-hidden
+                                            />
+                                        </button>
+
+                                        {expanded && !collapsed && (
+                                            <ul className="ml-4 mt-1 space-y-1 border-l border-border-clinical pl-3">
+                                                {item.children!.map((child) => {
+                                                    const ChildIcon = child.icon;
+                                                    const childActive = isActivePath(
+                                                        pathname,
+                                                        child.href
+                                                    );
+
+                                                    return (
+                                                        <li key={child.href}>
+                                                            <Link
+                                                                href={child.href}
+                                                                onClick={onCloseMobile}
+                                                                aria-current={
+                                                                    childActive
+                                                                        ? "page"
+                                                                        : undefined
+                                                                }
+                                                                className={[
+                                                                    "flex min-h-10 items-center gap-3 rounded-lg px-3 text-xs font-semibold transition-colors",
+                                                                    childActive
+                                                                        ? "bg-mint text-teal"
+                                                                        : "text-navy-muted hover:bg-ice hover:text-navy",
+                                                                ].join(" ")}
+                                                            >
+                                                                <ChildIcon
+                                                                    className="size-4 shrink-0"
+                                                                    aria-hidden
+                                                                />
+                                                                <span className="truncate">
+                                                                    {child.label}
+                                                                </span>
+                                                            </Link>
+                                                        </li>
+                                                    );
+                                                })}
+                                            </ul>
+                                        )}
+                                    </>
+                                ) : (
+                                    <Link
+                                        href={item.href}
+                                        onClick={onCloseMobile}
+                                        aria-current={active ? "page" : undefined}
+                                        onMouseEnter={showTip(item.label)}
+                                        onMouseLeave={hideTip}
+                                        onFocus={showTip(item.label)}
+                                        onBlur={hideTip}
+                                        className={[
+                                            "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors",
+                                            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal",
+                                            collapsed ? "md:justify-center md:px-0" : "",
+                                            active
+                                                ? "bg-mint text-teal"
+                                                : "text-navy-muted hover:bg-ice hover:text-navy",
+                                        ].join(" ")}
+                                    >
+                                        <Icon className="size-5 shrink-0" aria-hidden />
+                                        <span
+                                            className={[
+                                                "truncate",
+                                                collapsed ? "md:hidden" : "",
+                                            ].join(" ")}
+                                        >
+                                            {item.label}
+                                        </span>
+                                    </Link>
+                                )}
                             </li>
                         );
                     })}
