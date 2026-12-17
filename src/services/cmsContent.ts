@@ -371,6 +371,34 @@ export async function getCmsDentalServices(filters?: {
     return (result.data ?? []).map(normalizeDentalService);
 }
 
+// Public Dental Services
+export async function getPublicDentalServices(): Promise<CmsDentalService[]> {
+    if (!API_URL) {
+        throw new Error("API URL is not configured.");
+    }
+
+    const response = await fetch(
+        `${API_URL.replace(/\/$/, "")}/public/content/services`,
+        {
+            method: "GET",
+            cache: "no-store",
+        },
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(
+            result.message || "Failed to fetch dental services.",
+        );
+    }
+
+    return (result.data ?? []).map(
+        (service: Record<string, unknown>) =>
+            normalizeDentalService(service),
+    );
+}
+
 export async function createCmsDentalService(
     payload: DentalServicePayload,
 ) {

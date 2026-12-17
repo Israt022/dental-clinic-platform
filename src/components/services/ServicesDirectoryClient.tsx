@@ -1,11 +1,12 @@
+
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { EmergencyTriageBanner } from "@/components/shared/EmergencyTriageBanner";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { TreatmentCard } from "@/components/shared/TreatmentCard";
-import { DENTAL_SERVICES } from "@/data/services";
+import { getPublicDentalServices, type CmsDentalService } from "@/services/cmsContent";
 import type { ServiceCategory } from "@/types/clinic";
 
 type FilterTab = "All" | ServiceCategory;
@@ -22,13 +23,51 @@ const CATEGORY_TABS: FilterTab[] = [
 ];
 
 export function ServicesDirectoryClient() {
+  const [services, setServices] = useState<CmsDentalService[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<FilterTab>("All");
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadServices() {
+      try {
+        setIsLoading(true);
+        setError("");
+
+        const data = await getPublicDentalServices();
+
+        if (isMounted) {
+          setServices(data);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load treatments.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadServices();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const filteredServices = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
-    return DENTAL_SERVICES.filter((service) => {
+    return services.filter((service) => {
       const matchesTab =
         activeTab === "All" || service.category === activeTab;
 
@@ -46,15 +85,14 @@ export function ServicesDirectoryClient() {
 
       return haystack.includes(query);
     });
-  }, [searchQuery, activeTab]);
+  }, [services, searchQuery, activeTab]);
 
   return (
     <>
-      {/* S1: Clean Page Header + Search treatments by symptom or procedure */}
       <PageHeader
-        badge="Treatments Directory (Demo)"
+        badge="Treatments Directory"
         title="Dental Treatments & Clinical Procedures"
-        description="Search by symptom or procedure (e.g., toothache, aligners, crown) to view transparent demo starting fees, chair duration, and step-by-step care guides."
+        description="Search by symptom or procedure (e.g., toothache, aligners, crown) to explore our treatments, starting fees, chair durations, and care guides."
         breadcrumbs={[{ label: "Treatments" }]}
       >
         <div className="relative w-full lg:w-80">
@@ -70,6 +108,7 @@ export function ServicesDirectoryClient() {
             aria-label="Search treatments by symptom or procedure"
             className="min-h-touch w-full rounded-lg border border-border-clinical bg-canvas pl-10 pr-9 text-sm text-navy placeholder:text-navy-muted/55 outline-none focus:border-teal"
           />
+
           {searchQuery && (
             <button
               type="button"
@@ -85,7 +124,6 @@ export function ServicesDirectoryClient() {
 
       <section className="bg-canvas py-10 sm:py-12">
         <div className="mx-auto max-w-7xl space-y-8 px-4 sm:px-6 lg:px-8">
-          {/* S2: Specialty Category Tabs */}
           <div
             role="tablist"
             aria-label="Filter treatments by specialty"
@@ -93,6 +131,7 @@ export function ServicesDirectoryClient() {
           >
             {CATEGORY_TABS.map((tab) => {
               const isActive = activeTab === tab;
+
               return (
                 <button
                   key={tab}
@@ -100,11 +139,10 @@ export function ServicesDirectoryClient() {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setActiveTab(tab)}
-                  className={`min-h-touch rounded-full px-4 text-xs font-semibold transition-colors ${
-                    isActive
+                  className={`min-h-touch rounded-full px-4 text-xs font-semibold transition-colors ${isActive
                       ? "bg-teal text-canvas"
                       : "border border-border-clinical bg-ice text-navy-muted hover:border-teal/50 hover:text-navy"
-                  }`}
+                    }`}
                 >
                   {tab}
                 </button>
@@ -112,11 +150,38 @@ export function ServicesDirectoryClient() {
             })}
           </div>
 
-          {/* S3: Treatment Cards Grid */}
-          {filteredServices.length > 0 ? (
+          {isLoading ? (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="h-72 animate-pulse rounded-card border border-border-clinical bg-ice"
+                />
+              ))}
+            </div>
+          ) : error ? (
+            <div className="rounded-card border border-red-200 bg-red-50 p-8 text-center">
+              <p className="text-base font-bold text-red-700">
+                Unable to load treatments
+              </p>
+              <p className="mt-2 text-sm text-red-600">
+                {error}
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-4 rounded-lg bg-teal px-4 py-2 text-xs font-semibold text-white"
+              >
+                Try Again
+              </button>
+            </div>
+          ) : filteredServices.length > 0 ? (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
               {filteredServices.map((service) => (
-                <TreatmentCard key={service.id} service={service} />
+                <TreatmentCard
+                  key={service.id}
+                  service={service}
+                />
               ))}
             </div>
           ) : (
@@ -140,7 +205,6 @@ export function ServicesDirectoryClient() {
             </div>
           )}
 
-          {/* S4: Insurance, Installments & Emergency Triage CTA Banner */}
           <EmergencyTriageBanner showCalculatorCta />
         </div>
       </section>
