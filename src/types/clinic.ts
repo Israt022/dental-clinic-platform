@@ -63,7 +63,7 @@ export interface DentalService {
   overview: string;
   anesthesiaNote: string;
   durationMins: number;
-  bufferMins: 10;
+  bufferMins: number;
   basePrice: number;
   depositRequired: number;
   iconName: string;

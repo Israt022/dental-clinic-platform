@@ -1,105 +1,197 @@
+
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Wallet } from "lucide-react";
+
 import ServiceFormModal from "@/components/dashboard/admin/cms/services/ServiceFormModal";
 import ServicesFilters from "@/components/dashboard/admin/cms/services/ServicesFilters";
 import ServicesStats from "@/components/dashboard/admin/cms/services/ServicesStats";
 import ServicesTable, {
     type AdminDentalService,
 } from "@/components/dashboard/admin/cms/services/ServicesTable";
-import { DENTAL_SERVICES } from "@/data/services";
 
-const INITIAL_SERVICES: AdminDentalService[] = DENTAL_SERVICES.map(
-    (service) => ({
-        ...service,
-        isActive: true,
-    }),
-);
+import {
+    getCmsDentalServices,
+    createCmsDentalService,
+    updateCmsDentalService,
+    deleteCmsDentalService,
+    type CmsDentalService,
+    type DentalServicePayload,
+} from "@/services/cmsContent";
 
 export default function AdminServicesCmsPage() {
-    const [services, setServices] =
-        useState<AdminDentalService[]>(INITIAL_SERVICES);
+    const [services, setServices] = useState<AdminDentalService[]>([]);
     const [search, setSearch] = useState("");
     const [category, setCategory] = useState("All");
     const [status, setStatus] = useState("All");
 
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
+
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingService, setEditingService] =
         useState<AdminDentalService | null>(null);
+
     const [notice, setNotice] = useState("");
+    const [error, setError] = useState("");
 
-    const filteredServices = useMemo(() => {
-        const query = search.trim().toLowerCase();
+    const fetchServices = useCallback(async () => {
+        try {
+            setIsLoading(true);
+            setError("");
 
-        return services.filter((service) => {
-            const matchesSearch =
-                !query ||
-                service.name.toLowerCase().includes(query) ||
-                service.slug.toLowerCase().includes(query) ||
-                service.symptoms.some((s) => s.toLowerCase().includes(query));
+            const data = await getCmsDentalServices({
+                search,
+                category,
+                status,
+            });
 
-            const matchesCategory =
-                category === "All" || service.category === category;
+            setServices(data as AdminDentalService[]);
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to load dental services.",
+            );
+        } finally {
+            setIsLoading(false);
+        }
+    }, [search, category, status]);
 
-            const matchesStatus =
-                status === "All" ||
-                (status === "Active" && service.isActive) ||
-                (status === "Inactive" && !service.isActive);
+    useEffect(() => {
+        const timeout = window.setTimeout(() => {
+            void fetchServices();
+        }, 300);
 
-            return matchesSearch && matchesCategory && matchesStatus;
-        });
-    }, [services, search, category, status]);
+        return () => window.clearTimeout(timeout);
+    }, [fetchServices]);
 
     const stats = useMemo(
         () => ({
             total: services.length,
-            active: services.filter((s) => s.isActive).length,
-            depositEnabled: services.filter((s) => s.depositRequired > 0)
-                .length,
+            active: services.filter((service) => service.isActive).length,
+            depositEnabled: services.filter(
+                (service) => service.depositRequired > 0,
+            ).length,
             calculatorConfigured: services.filter(
-                (s) =>
-                    s.calculatorMeta.supportsQuantity ||
-                    (s.calculatorMeta.materialTiers?.length ?? 0) > 0,
+                (service) =>
+                    service.isCalculatorEnabled &&
+                    (
+                        service.calculatorMeta.supportsQuantity ||
+                        (service.calculatorMeta.materialTiers?.length ?? 0) > 0 ||
+                        service.calculatorMeta.supportsOrthoDuration
+                    ),
             ).length,
         }),
         [services],
     );
 
-    const handleSaveService = (saved: AdminDentalService) => {
-        setServices((prev) => {
-            const exists = prev.some((item) => item.id === saved.id);
-            if (exists) {
-                return prev.map((item) =>
-                    item.id === saved.id ? saved : item,
-                );
+    const handleSaveService = async (saved: AdminDentalService) => {
+        try {
+            setIsSaving(true);
+            setError("");
+            setNotice("");
+
+            const payload: DentalServicePayload = {
+                name: saved.name,
+                slug: saved.slug,
+                category: saved.category,
+                shortDescription: saved.shortDescription,
+                overview: saved.overview,
+                anesthesiaNote: saved.anesthesiaNote,
+                durationMins: saved.durationMins,
+                bufferMins: saved.bufferMins,
+                basePrice: Number(saved.basePrice),
+                depositAmount: Number(saved.depositRequired),
+                iconName: saved.iconName,
+                isActive: saved.isActive,
+                isCalculatorEnabled: saved.isCalculatorEnabled ?? true,
+                symptoms: saved.symptoms,
+                steps: saved.steps,
+                faqs: saved.faqs,
+                contraindications: saved.contraindications,
+                calculatorMeta: saved.calculatorMeta,
+                postOpSummary: saved.postOpSummary,
+            };
+
+            if (editingService) {
+                await updateCmsDentalService(editingService.id, payload);
+                setNotice(`"${saved.name}" updated successfully.`);
+            } else {
+                await createCmsDentalService(payload);
+                setNotice(`"${saved.name}" created successfully.`);
             }
-            return [saved, ...prev];
-        });
-        setNotice(
-            editingService
-                ? `Updated "${saved.name}" in mock state.`
-                : `Added "${saved.name}" to mock state.`,
-        );
+
+            setIsModalOpen(false);
+            setEditingService(null);
+
+            await fetchServices();
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to save dental service.",
+            );
+        } finally {
+            setIsSaving(false);
+        }
     };
 
-    const handleDeleteService = (id: string) => {
-        const target = services.find((s) => s.id === id);
+    const handleDeleteService = async (id: string) => {
+        const target = services.find((service) => service.id === id);
+
         if (!target) return;
+
         const confirmed = window.confirm(
-            `Delete "${target.name}" from this mock list?`,
+            `Are you sure you want to delete "${target.name}"?`,
         );
+
         if (!confirmed) return;
-        setServices((prev) => prev.filter((s) => s.id !== id));
-        setNotice(`Removed "${target.name}" from mock state.`);
+
+        try {
+            setError("");
+            setNotice("");
+
+            await deleteCmsDentalService(id);
+
+            setNotice(`"${target.name}" deleted successfully.`);
+            await fetchServices();
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to delete dental service.",
+            );
+        }
     };
 
-    const handleToggleActive = (id: string) => {
-        setServices((prev) =>
-            prev.map((s) =>
-                s.id === id ? { ...s, isActive: !s.isActive } : s,
-            ),
-        );
+    const handleToggleActive = async (id: string) => {
+        const target = services.find((service) => service.id === id);
+
+        if (!target) return;
+
+        try {
+            setError("");
+            setNotice("");
+
+            await updateCmsDentalService(id, {
+                isActive: !target.isActive,
+            });
+
+            setNotice(
+                `"${target.name}" ${!target.isActive ? "activated" : "deactivated"
+                } successfully.`,
+            );
+
+            await fetchServices();
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to update service status.",
+            );
+        }
     };
 
     return (
@@ -110,13 +202,15 @@ export default function AdminServicesCmsPage() {
                     <div className="flex size-10 items-center justify-center rounded-xl bg-teal/10 text-teal">
                         <Wallet className="size-5" />
                     </div>
+
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-navy">
                             Services &amp; Pricing Manager
                         </h1>
+
                         <p className="mt-0.5 text-sm text-navy-muted">
-                            Configure treatments, chair durations, deposits, and
-                            Cost Calculator variables (Static UI Demo).
+                            Configure treatments, chair durations, deposits,
+                            and Cost Calculator variables.
                         </p>
                     </div>
                 </div>
@@ -134,12 +228,29 @@ export default function AdminServicesCmsPage() {
                 </button>
             </div>
 
+            {/* Success Notice */}
             {notice && (
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
                     <p>{notice}</p>
+
                     <button
                         type="button"
                         onClick={() => setNotice("")}
+                        className="font-semibold"
+                    >
+                        Dismiss
+                    </button>
+                </div>
+            )}
+
+            {/* Error Notice */}
+            {error && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    <p>{error}</p>
+
+                    <button
+                        type="button"
+                        onClick={() => setError("")}
                         className="font-semibold"
                     >
                         Dismiss
@@ -166,23 +277,37 @@ export default function AdminServicesCmsPage() {
                     onStatusChange={setStatus}
                 />
 
-                <ServicesTable
-                    services={filteredServices}
-                    onEdit={(service) => {
-                        setEditingService(service);
-                        setIsModalOpen(true);
-                    }}
-                    onDelete={handleDeleteService}
-                    onToggleActive={handleToggleActive}
-                />
+                {isLoading ? (
+                    <div className="rounded-2xl border border-border bg-white px-6 py-16 text-center">
+                        <div className="mx-auto size-8 animate-spin rounded-full border-2 border-teal border-t-transparent" />
+                        <p className="mt-3 text-sm text-navy-muted">
+                            Loading dental services...
+                        </p>
+                    </div>
+                ) : (
+                    <ServicesTable
+                        services={services}
+                        onEdit={(service) => {
+                            setEditingService(service);
+                            setIsModalOpen(true);
+                        }}
+                        onDelete={handleDeleteService}
+                        onToggleActive={handleToggleActive}
+                    />
+                )}
             </section>
 
-            {/* Keyed Modal so form initializes cleanly per selected service */}
+            {/* Service Form Modal */}
             <ServiceFormModal
                 key={editingService?.id ?? (isModalOpen ? "new" : "closed")}
                 isOpen={isModalOpen}
                 editingService={editingService}
-                onClose={() => setIsModalOpen(false)}
+                onClose={() => {
+                    if (!isSaving) {
+                        setIsModalOpen(false);
+                        setEditingService(null);
+                    }
+                }}
                 onSave={handleSaveService}
             />
         </div>

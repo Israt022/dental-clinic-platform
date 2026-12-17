@@ -1,8 +1,23 @@
-import { Clock, Edit3, ShieldCheck, ShieldX, Stethoscope, Trash2 } from "lucide-react";
+
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+    Clock,
+    Edit3,
+    ShieldCheck,
+    ShieldX,
+    Stethoscope,
+    Trash2,
+    ChevronLeft,
+    ChevronRight,
+} from "lucide-react";
+
 import type { DentalService } from "@/types/clinic";
 
 export interface AdminDentalService extends DentalService {
     isActive: boolean;
+    isCalculatorEnabled?: boolean;
 }
 
 interface ServicesTableProps {
@@ -12,19 +27,46 @@ interface ServicesTableProps {
     onToggleActive: (id: string) => void;
 }
 
+const ITEMS_PER_PAGE = 10;
+
 export default function ServicesTable({
     services,
     onEdit,
     onDelete,
     onToggleActive,
 }: ServicesTableProps) {
+    const [currentPage, setCurrentPage] = useState<number>(1);
+
+    const totalPages = Math.ceil(services.length / ITEMS_PER_PAGE);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [services]);
+
+    useEffect(() => {
+        if (currentPage > totalPages && totalPages > 0) {
+            setCurrentPage(totalPages);
+        }
+    }, [currentPage, totalPages]);
+
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const paginatedServices = services.slice(
+        startIndex,
+        startIndex + ITEMS_PER_PAGE,
+    );
+
+    const startItem = services.length === 0 ? 0 : startIndex + 1;
+    const endItem = Math.min(startIndex + ITEMS_PER_PAGE, services.length);
+
     if (services.length === 0) {
         return (
             <div className="rounded-2xl border border-border-clinical bg-white px-6 py-14 text-center">
                 <Stethoscope className="mx-auto size-10 text-navy-muted" />
+
                 <h3 className="mt-4 font-semibold text-navy">
                     No dental services found
                 </h3>
+
                 <p className="mt-1 text-sm text-navy-muted">
                     Try adjusting your search or filter, or add a new service.
                 </p>
@@ -49,7 +91,7 @@ export default function ServicesTable({
                     </thead>
 
                     <tbody className="divide-y divide-border-clinical">
-                        {services.map((service) => {
+                        {paginatedServices.map((service) => {
                             const tiersCount =
                                 service.calculatorMeta.materialTiers?.length ?? 0;
 
@@ -62,6 +104,7 @@ export default function ServicesTable({
                                         <p className="font-semibold text-navy">
                                             {service.name}
                                         </p>
+
                                         <p className="mt-0.5 text-xs text-navy-muted">
                                             /{service.slug}
                                         </p>
@@ -78,6 +121,7 @@ export default function ServicesTable({
                                             <Clock className="size-3.5 text-teal" />
                                             {service.durationMins} min
                                         </p>
+
                                         <p className="text-xs text-navy-muted">
                                             +{service.bufferMins} min sanitization
                                         </p>
@@ -87,6 +131,7 @@ export default function ServicesTable({
                                         <p className="font-bold text-navy">
                                             ${service.basePrice}
                                         </p>
+
                                         <p className="text-xs text-navy-muted">
                                             {service.depositRequired > 0
                                                 ? `Deposit: $${service.depositRequired}`
@@ -101,11 +146,16 @@ export default function ServicesTable({
                                                 ? ` (Max ${service.calculatorMeta.maxQuantity})`
                                                 : ""}
                                         </p>
+
                                         <p className="mt-0.5">
-                                            {tiersCount > 0
-                                                ? `${tiersCount} material tier${tiersCount > 1 ? "s" : ""}`
-                                                : "Standard pricing"}
-                                            {service.calculatorMeta.supportsOrthoDuration
+                                            {service.isCalculatorEnabled === false
+                                                ? "Calculator disabled"
+                                                : tiersCount > 0
+                                                    ? `${tiersCount} material tier${tiersCount > 1 ? "s" : ""}`
+                                                    : "Standard pricing"}
+
+                                            {service.isCalculatorEnabled !== false &&
+                                                service.calculatorMeta.supportsOrthoDuration
                                                 ? " • Ortho duration"
                                                 : ""}
                                         </p>
@@ -115,17 +165,17 @@ export default function ServicesTable({
                                         <button
                                             type="button"
                                             onClick={() => onToggleActive(service.id)}
-                                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
-                                                service.isActive
-                                                    ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                                    : "bg-rose-50 text-rose-700 hover:bg-rose-100"
-                                            }`}
+                                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${service.isActive
+                                                ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                                : "bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                                }`}
                                         >
                                             {service.isActive ? (
                                                 <ShieldCheck className="size-3.5" />
                                             ) : (
                                                 <ShieldX className="size-3.5" />
                                             )}
+
                                             {service.isActive ? "Active" : "Inactive"}
                                         </button>
                                     </td>
@@ -141,6 +191,7 @@ export default function ServicesTable({
                                                 <Edit3 className="size-3.5" />
                                                 Edit
                                             </button>
+
                                             <button
                                                 type="button"
                                                 onClick={() => onDelete(service.id)}
@@ -159,11 +210,53 @@ export default function ServicesTable({
                 </table>
             </div>
 
-            <div className="border-t border-border-clinical px-6 py-3">
+            {/* Footer & Pagination */}
+            <div className="flex flex-col gap-3 border-t border-border-clinical px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-navy-muted">
-                    Showing {services.length} dental service
-                    {services.length !== 1 ? "s" : ""} (Mock Data)
+                    Showing{" "}
+                    <span className="font-semibold text-navy">
+                        {startItem}-{endItem}
+                    </span>{" "}
+                    of{" "}
+                    <span className="font-semibold text-navy">
+                        {services.length}
+                    </span>{" "}
+                    dental services
                 </p>
+
+                {totalPages > 1 && (
+                    <div className="flex items-center justify-end gap-2">
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setCurrentPage((prev) => Math.max(1, prev - 1))
+                            }
+                            disabled={currentPage === 1}
+                            className="inline-flex size-9 items-center justify-center rounded-lg border border-border-clinical text-navy transition hover:border-teal hover:text-teal disabled:cursor-not-allowed disabled:opacity-40"
+                            aria-label="Previous page"
+                        >
+                            <ChevronLeft className="size-4" />
+                        </button>
+
+                        <span className="px-2 text-sm font-medium tabular-nums text-navy">
+                            Page {currentPage} of {totalPages}
+                        </span>
+
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setCurrentPage((prev) =>
+                                    Math.min(totalPages, prev + 1),
+                                )
+                            }
+                            disabled={currentPage === totalPages}
+                            className="inline-flex size-9 items-center justify-center rounded-lg border border-border-clinical text-navy transition hover:border-teal hover:text-teal disabled:cursor-not-allowed disabled:opacity-40"
+                            aria-label="Next page"
+                        >
+                            <ChevronRight className="size-4" />
+                        </button>
+                    </div>
+                )}
             </div>
         </div>
     );

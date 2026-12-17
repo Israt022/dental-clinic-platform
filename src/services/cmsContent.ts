@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import type { DentalService, ServiceCategory } from "@/types/clinic";
 
 export interface CmsBlogPost {
     id: string;
@@ -273,4 +274,134 @@ export async function deleteCmsFaq(id: string) {
     return cmsRequest<null>(`/faqs/${encodeURIComponent(id)}`, {
         method: "DELETE",
     });
+}
+
+// Dental Services
+
+export interface CmsDentalService extends DentalService {
+    isActive: boolean;
+    isCalculatorEnabled: boolean;
+}
+
+export type DentalServicePayload = {
+    name: string;
+    slug: string;
+    category: ServiceCategory;
+    shortDescription: string;
+    overview: string;
+    anesthesiaNote?: string;
+    durationMins: number;
+    bufferMins: number;
+    basePrice: number;
+    depositAmount: number;
+    iconName?: string;
+    isActive: boolean;
+    isCalculatorEnabled: boolean;
+    symptoms: string[];
+    steps: DentalService["steps"];
+    faqs: DentalService["faqs"];
+    contraindications: string[];
+    calculatorMeta: DentalService["calculatorMeta"];
+    postOpSummary?: string;
+};
+
+function normalizeDentalService(
+    service: Record<string, unknown>,
+): CmsDentalService {
+    const calculatorMeta =
+        service.calculatorMeta as DentalService["calculatorMeta"] | null;
+
+    return {
+        ...(service as unknown as DentalService),
+        basePrice: Number(service.basePrice ?? 0),
+        depositRequired: Number(service.depositAmount ?? 0),
+        anesthesiaNote: String(service.anesthesiaNote ?? ""),
+        iconName: String(service.iconName ?? "Stethoscope"),
+        postOpSummary: String(service.postOpSummary ?? ""),
+        symptoms: Array.isArray(service.symptoms)
+            ? (service.symptoms as string[])
+            : [],
+        steps: Array.isArray(service.steps)
+            ? (service.steps as DentalService["steps"])
+            : [],
+        faqs: Array.isArray(service.faqs)
+            ? (service.faqs as DentalService["faqs"])
+            : [],
+        contraindications: Array.isArray(service.contraindications)
+            ? (service.contraindications as string[])
+            : [],
+        calculatorMeta: calculatorMeta ?? {
+            supportsQuantity: false,
+            unitLabel: "unit",
+            maxQuantity: 1,
+            materialTiers: [],
+            supportsOrthoDuration: false,
+            orthoDurationsMonths: [],
+        },
+        isActive: Boolean(service.isActive),
+        isCalculatorEnabled: Boolean(service.isCalculatorEnabled),
+    };
+}
+
+export async function getCmsDentalServices(filters?: {
+    search?: string;
+    category?: string;
+    status?: string;
+}): Promise<CmsDentalService[]> {
+    const params = new URLSearchParams();
+
+    if (filters?.search) {
+        params.set("search", filters.search);
+    }
+
+    if (filters?.category && filters.category !== "All") {
+        params.set("category", filters.category);
+    }
+
+    if (filters?.status && filters.status !== "All") {
+        params.set("status", filters.status);
+    }
+
+    const query = params.toString();
+
+    const result = await cmsRequest<Record<string, unknown>[]>(
+        `/services${query ? `?${query}` : ""}`,
+    );
+
+    return (result.data ?? []).map(normalizeDentalService);
+}
+
+export async function createCmsDentalService(
+    payload: DentalServicePayload,
+) {
+    const result = await cmsRequest<Record<string, unknown>>("/services", {
+        method: "POST",
+        body: JSON.stringify(payload),
+    });
+
+    return normalizeDentalService(result.data);
+}
+
+export async function updateCmsDentalService(
+    id: string,
+    payload: Partial<DentalServicePayload>,
+) {
+    const result = await cmsRequest<Record<string, unknown>>(
+        `/services/${encodeURIComponent(id)}`,
+        {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+        },
+    );
+
+    return normalizeDentalService(result.data);
+}
+
+export async function deleteCmsDentalService(id: string) {
+    return cmsRequest<null>(
+        `/services/${encodeURIComponent(id)}`,
+        {
+            method: "DELETE",
+        },
+    );
 }
