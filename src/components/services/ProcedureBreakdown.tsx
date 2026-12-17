@@ -11,9 +11,8 @@ export function ProcedureBreakdown({ steps }: ProcedureBreakdownProps) {
         Step-by-Step Procedure Breakdown
       </h2>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {steps.map((step) => (
-          <div
-            key={step.stepNumber}
+        {steps.map((step, index) => (
+          <div key={`${step.stepNumber ?? "step"}-${index}`}
             className="rounded-card border border-border-clinical bg-ice p-5"
           >
             <span className="inline-flex h-7 items-center rounded-full bg-mint px-2.5 text-xs font-bold text-teal tabular-nums ring-1 ring-teal/20">
