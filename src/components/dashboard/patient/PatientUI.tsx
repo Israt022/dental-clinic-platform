@@ -28,10 +28,11 @@ export function PageHeading({
 }
 
 interface PanelProps {
-    title: string;
+    title?: string;
     description?: string;
     action?: ReactNode;
     children: ReactNode;
+    className?: string;
 }
 
 export function Panel({
@@ -39,24 +40,29 @@ export function Panel({
     description,
     action,
     children,
+    className = "",
 }: PanelProps) {
     return (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h2 className="font-semibold text-[#0F2942]">
-                        {title}
-                    </h2>
+        <section className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
+            {(title || description || action) && (
+                <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        {title && (
+                            <h2 className="font-semibold text-[#0F2942]">
+                                {title}
+                            </h2>
+                        )}
 
-                    {description && (
-                        <p className="mt-1 text-sm text-slate-500">
-                            {description}
-                        </p>
-                    )}
+                        {description && (
+                            <p className="mt-1 text-sm text-slate-500">
+                                {description}
+                            </p>
+                        )}
+                    </div>
+
+                    {action}
                 </div>
-
-                {action}
-            </div>
+            )}
 
             {children}
         </section>
@@ -64,7 +70,8 @@ export function Panel({
 }
 
 interface StatCardProps {
-    label: string;
+    label?: string;
+    title?: string;
     value: string;
     detail?: string;
     icon: IconType;
@@ -72,6 +79,7 @@ interface StatCardProps {
 
 export function StatCard({
     label,
+    title,
     value,
     detail,
     icon: Icon,
@@ -80,7 +88,7 @@ export function StatCard({
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-slate-500">
-                    {label}
+                    {label || title}
                 </p>
 
                 <div className="rounded-xl bg-[#E8F5F3] p-2.5 text-[#0F766E]">
