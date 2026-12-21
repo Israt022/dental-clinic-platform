@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import {
     Bell,
     ChevronDown,
@@ -41,8 +41,15 @@ export default function DashboardNavbar({
     onOpenMobileMenu,
 }: DashboardNavbarProps) {
     const router = useRouter();
+    const pathname = usePathname();
 
-    const [userRole, setUserRole] = useState("");
+    const profileRoute = pathname.startsWith("/patient")
+        ? "/patient/profile"
+        : pathname.startsWith("/doctor")
+            ? "/doctor/profile"
+            : pathname.startsWith("/admin")
+                ? "/admin/profile"
+                : null;
     const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
     const [profileOpen, setProfileOpen] = useState(false);
     const [displayName, setDisplayName] = useState("User");
@@ -130,7 +137,6 @@ export default function DashboardNavbar({
 
                 setDisplayName(name || "User");
                 setDisplayRole(ROLE_LABELS[role] || "Patient Account");
-                setUserRole(role);
 
                 console.log("Detected user role:", role);
 
@@ -138,7 +144,6 @@ export default function DashboardNavbar({
 
                 setDisplayName(name || "User");
                 setDisplayRole(ROLE_LABELS[role] || "Patient Account");
-                setUserRole(role);
             } catch (error) {
                 console.error("Failed to load dashboard user:", error);
             }
@@ -362,17 +367,13 @@ export default function DashboardNavbar({
                                     onClick={() => {
                                         setProfileOpen(false);
 
-                                        const profileRoute = PROFILE_ROUTES[userRole];
-
                                         if (profileRoute) {
                                             router.push(profileRoute);
                                         } else {
-                                            console.error("Unknown user role:", userRole);
+                                            console.error("Unable to determine profile route:", pathname);
                                         }
                                     }}
                                     className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-navy transition-colors hover:bg-ice"
-
-
                                 >
                                     <UserRound className="size-4 text-navy-muted" />
                                     My Profile
@@ -383,7 +384,10 @@ export default function DashboardNavbar({
                                     role="menuitem"
                                     onClick={() => {
                                         setProfileOpen(false);
-                                        router.push("/profile");
+
+                                        if (profileRoute) {
+                                            router.push(profileRoute);
+                                        }
                                     }}
                                     className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-navy transition-colors hover:bg-ice"
                                 >
