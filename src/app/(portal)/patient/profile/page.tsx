@@ -1,46 +1,244 @@
+
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Save } from "lucide-react";
+import toast from "react-hot-toast";
+
+import { PageHeading } from "@/components/dashboard/patient/PatientUI";
+
+import ProfileHeader from "@/components/dashboard/patient/profile/ProfileHeader";
+import PersonalInformation from "@/components/dashboard/patient/profile/PersonalInformation";
+import MedicalInformation from "@/components/dashboard/patient/profile/MedicalInformation";
+import EmergencyContact from "@/components/dashboard/patient/profile/EmergencyContact";
+import NotificationPreferences from "@/components/dashboard/patient/profile/NotificationPreferences";
+
 import {
-    UserRound,
-    HeartPulse,
-    ShieldCheck,
-    Bell,
-    Save,
-} from "lucide-react";
-import { PageHeading, Panel } from "@/components/dashboard/patient/PatientUI";
+    getPatientProfile,
+    updatePatientProfile as savePatientProfile,
+    uploadPatientAvatar,
+} from "@/services/patientProfileApi";
+
+
+import type {
+    PatientProfile,
+    PatientProfileForm,
+    UpdatePatientProfilePayload,
+} from "@/types/patientProfile";
+
+const initialForm: PatientProfileForm = {
+    firstName: "",
+    lastName: "",
+    phone: "",
+    dateOfBirth: "",
+    gender: "",
+    bloodGroup: "",
+    address: "",
+    emergencyName: "",
+    emergencyPhone: "",
+    allergies: "",
+    conditions: "",
+    medications: "",
+    dentalAnxiety: "",
+    reminderEmail: true,
+    reminderSms: true,
+    reminderWhatsapp: true,
+};
 
 export default function PatientProfilePage() {
-    const [form, setForm] = useState({
-        firstName: "Israt",
-        lastName: "Jahan",
-        email: "israt@example.com",
-        phone: "+880 1XXXXXXXXX",
-        dateOfBirth: "2003-05-15",
-        gender: "Female",
-        bloodGroup: "B+",
-        address: "Cumilla, Bangladesh",
-        emergencyName: "Family Contact",
-        emergencyPhone: "+880 1XXXXXXXXX",
-        allergies: "No known allergies",
-        conditions: "",
-        medications: "",
-        dentalAnxiety: "No",
-    });
+    const [form, setForm] = useState<PatientProfileForm>(initialForm);
+    const [profile, setProfile] = useState<PatientProfile | null>(null);
 
-    const [reminders, setReminders] = useState({
-        email: true,
-        sms: true,
-        appointment: true,
-        payment: true,
-    });
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
-    function updateField(name: string, value: string) {
-        setForm((current) => ({ ...current, [name]: value }));
+    async function loadProfile() {
+        try {
+            setIsLoading(true);
+            setError(null);
+
+            const response = await getPatientProfile();
+            const patient = response.data;
+
+            setProfile(patient);
+
+            const nameParts = (patient.name || "").trim().split(/\s+/);
+
+            setForm({
+                firstName: nameParts[0] || "",
+                lastName: nameParts.slice(1).join(" "),
+                phone: patient.phone || "",
+                dateOfBirth: patient.dateOfBirth
+                    ? patient.dateOfBirth.slice(0, 10)
+                    : "",
+                gender: patient.gender || "",
+                bloodGroup: patient.bloodGroup || "",
+                address: patient.address || "",
+                emergencyName: patient.emergencyContactName || "",
+                emergencyPhone: patient.emergencyContactPhone || "",
+                allergies: patient.medicalIntake?.drugAllergies || "",
+                conditions: patient.medicalIntake?.chronicConditions || "",
+                medications: patient.medicalIntake?.currentMedications || "",
+                dentalAnxiety:
+                    patient.medicalIntake?.dentalAnxietyLevel || "",
+                reminderEmail: patient.reminderEmail,
+                reminderSms: patient.reminderSms,
+                reminderWhatsapp: patient.reminderWhatsapp,
+            });
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to load your profile."
+            );
+        } finally {
+            setIsLoading(false);
+        }
     }
 
-    const inputClass =
-        "mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100";
+    useEffect(() => {
+        void loadProfile();
+    }, []);
+
+    function updateField(name: keyof PatientProfileForm, value: string) {
+        setForm((current) => ({
+            ...current,
+            [name]: value,
+        }));
+    }
+
+    function updateReminder(
+        name: "reminderEmail" | "reminderSms" | "reminderWhatsapp",
+        value: boolean
+    ) {
+        setForm((current) => ({
+            ...current,
+            [name]: value,
+        }));
+    }
+
+    async function handleSave() {
+        if (!profile) return;
+
+        const fullName = `${form.firstName.trim()} ${form.lastName.trim()}`
+            .trim()
+            .replace(/\s+/g, " ");
+
+        if (!fullName) {
+            toast.error("Please enter your name.");
+            return;
+        }
+
+        const payload: UpdatePatientProfilePayload = {
+            name: fullName,
+            phone: form.phone.trim(),
+            gender: form.gender || undefined,
+            bloodGroup: form.bloodGroup || undefined,
+            address: form.address,
+            emergencyContactName: form.emergencyName,
+            emergencyContactPhone: form.emergencyPhone,
+            reminderEmail: form.reminderEmail,
+            reminderSms: form.reminderSms,
+            reminderWhatsapp: form.reminderWhatsapp,
+            medicalIntake: {
+                drugAllergies: form.allergies,
+                chronicConditions: form.conditions,
+                currentMedications: form.medications,
+                dentalAnxietyLevel: form.dentalAnxiety || null,
+            },
+        };
+
+        if (form.dateOfBirth) {
+            payload.dateOfBirth = form.dateOfBirth;
+        }
+
+        try {
+            setIsSaving(true);
+
+            const response = await savePatientProfile(payload);
+
+            if (response.success) {
+                setProfile(response.data);
+                toast.success("Profile updated successfully.");
+                await loadProfile();
+            } else {
+                toast.error(response.message || "Failed to update profile.");
+            }
+        } catch (err) {
+            toast.error(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to update profile."
+            );
+        } finally {
+            setIsSaving(false);
+        }
+    }
+
+    if (isLoading) {
+        return (
+            <div className="space-y-6">
+                <PageHeading
+                    title="My Profile"
+                    description="Manage your personal information, medical details, and preferences."
+                />
+
+                <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                    Loading profile...
+                </div>
+            </div>
+        );
+    }
+
+    if (error || !profile) {
+        return (
+            <div className="space-y-6">
+                <PageHeading
+                    title="My Profile"
+                    description="Manage your personal information, medical details, and preferences."
+                />
+
+                <div className="rounded-xl border border-red-100 bg-white p-8 text-center">
+                    <p className="text-sm text-red-600">
+                        {error || "Unable to load your profile."}
+                    </p>
+
+                    <button
+                        onClick={() => void loadProfile()}
+                        className="mt-4 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+                    >
+                        Try Again
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    async function handleAvatarChange(file: File) {
+        try {
+            toast.loading("Uploading profile photo...", {
+                id: "avatar-upload",
+            });
+
+            const response = await uploadPatientAvatar(file);
+
+            setProfile(response.data);
+
+            toast.success("Profile photo updated successfully.", {
+                id: "avatar-upload",
+            });
+        } catch (err) {
+            toast.error(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to upload profile photo.",
+                { id: "avatar-upload" }
+            );
+        }
+    }
+
+    const fullName = `${form.firstName} ${form.lastName}`.trim();
 
     return (
         <div className="space-y-7">
@@ -49,199 +247,42 @@ export default function PatientProfilePage() {
                 description="Manage your personal information, medical details, and preferences."
             />
 
-            <Panel className="p-5 sm:p-6">
-                <div className="flex flex-wrap items-center gap-4">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-teal-50 text-teal-700">
-                        <UserRound size={30} />
-                    </div>
-                    <div>
-                        <h2 className="text-lg font-bold text-[#0F2942]">
-                            {form.firstName} {form.lastName}
-                        </h2>
-                        <p className="mt-1 text-sm text-slate-500">
-                            Patient · Patient ID: PT-2026-001
-                        </p>
-                    </div>
-                </div>
-            </Panel>
+            <ProfileHeader
+                name={fullName}
+                patientId={profile.id}
+                avatar={profile.avatar}
+                onAvatarChange={handleAvatarChange}
+            />
 
-            <Panel className="p-5 sm:p-6">
-                <div className="mb-5 flex items-center gap-3">
-                    <UserRound className="text-teal-700" size={21} />
-                    <div>
-                        <h2 className="font-bold text-[#0F2942]">Personal Information</h2>
-                        <p className="text-sm text-slate-500">Your basic contact details.</p>
-                    </div>
-                </div>
+            <PersonalInformation
+                form={form}
+                updateField={updateField}
+                email={profile.email || ""}
+            />
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                    {[
-                        ["firstName", "First Name"],
-                        ["lastName", "Last Name"],
-                        ["email", "Email Address"],
-                        ["phone", "Phone Number"],
-                        ["dateOfBirth", "Date of Birth"],
-                        ["address", "Address"],
-                    ].map(([name, label]) => (
-                        <label key={name} className="text-sm font-medium text-slate-600">
-                            {label}
-                            <input
-                                type={name === "dateOfBirth" ? "date" : "text"}
-                                value={form[name as keyof typeof form]}
-                                onChange={(e) => updateField(name, e.target.value)}
-                                className={inputClass}
-                            />
-                        </label>
-                    ))}
+            <MedicalInformation
+                form={form}
+                updateField={updateField}
+            />
 
-                    <label className="text-sm font-medium text-slate-600">
-                        Gender
-                        <select
-                            value={form.gender}
-                            onChange={(e) => updateField("gender", e.target.value)}
-                            className={inputClass}
-                        >
-                            <option>Female</option>
-                            <option>Male</option>
-                            <option>Other</option>
-                            <option>Prefer not to say</option>
-                        </select>
-                    </label>
+            <EmergencyContact
+                form={form}
+                updateField={updateField}
+            />
 
-                    <label className="text-sm font-medium text-slate-600">
-                        Blood Group
-                        <select
-                            value={form.bloodGroup}
-                            onChange={(e) => updateField("bloodGroup", e.target.value)}
-                            className={inputClass}
-                        >
-                            {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((group) => (
-                                <option key={group}>{group}</option>
-                            ))}
-                        </select>
-                    </label>
-                </div>
-            </Panel>
-
-            <Panel className="p-5 sm:p-6">
-                <div className="mb-5 flex items-center gap-3">
-                    <HeartPulse className="text-teal-700" size={21} />
-                    <div>
-                        <h2 className="font-bold text-[#0F2942]">Medical Information</h2>
-                        <p className="text-sm text-slate-500">
-                            Help your dentist understand your medical history.
-                        </p>
-                    </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                    {[
-                        ["allergies", "Allergies"],
-                        ["conditions", "Chronic Conditions"],
-                        ["medications", "Current Medications"],
-                    ].map(([name, label]) => (
-                        <label key={name} className="text-sm font-medium text-slate-600">
-                            {label}
-                            <textarea
-                                rows={3}
-                                value={form[name as keyof typeof form]}
-                                onChange={(e) => updateField(name, e.target.value)}
-                                className={inputClass}
-                                placeholder={`Enter ${label.toLowerCase()}`}
-                            />
-                        </label>
-                    ))}
-
-                    <label className="text-sm font-medium text-slate-600">
-                        Dental Anxiety
-                        <select
-                            value={form.dentalAnxiety}
-                            onChange={(e) => updateField("dentalAnxiety", e.target.value)}
-                            className={inputClass}
-                        >
-                            <option>No</option>
-                            <option>Mild</option>
-                            <option>Moderate</option>
-                            <option>Severe</option>
-                        </select>
-                    </label>
-                </div>
-            </Panel>
-
-            <Panel className="p-5 sm:p-6">
-                <div className="mb-5 flex items-center gap-3">
-                    <ShieldCheck className="text-teal-700" size={21} />
-                    <div>
-                        <h2 className="font-bold text-[#0F2942]">Emergency Contact</h2>
-                        <p className="text-sm text-slate-500">
-                            Contact information for emergencies.
-                        </p>
-                    </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="text-sm font-medium text-slate-600">
-                        Contact Name
-                        <input
-                            value={form.emergencyName}
-                            onChange={(e) => updateField("emergencyName", e.target.value)}
-                            className={inputClass}
-                        />
-                    </label>
-                    <label className="text-sm font-medium text-slate-600">
-                        Contact Phone
-                        <input
-                            value={form.emergencyPhone}
-                            onChange={(e) => updateField("emergencyPhone", e.target.value)}
-                            className={inputClass}
-                        />
-                    </label>
-                </div>
-            </Panel>
-
-            <Panel className="p-5 sm:p-6">
-                <div className="mb-5 flex items-center gap-3">
-                    <Bell className="text-teal-700" size={21} />
-                    <div>
-                        <h2 className="font-bold text-[#0F2942]">Notification Preferences</h2>
-                        <p className="text-sm text-slate-500">
-                            Choose which notifications you want to receive.
-                        </p>
-                    </div>
-                </div>
-
-                <div className="space-y-4">
-                    {[
-                        ["email", "Email Notifications"],
-                        ["sms", "SMS Notifications"],
-                        ["appointment", "Appointment Reminders"],
-                        ["payment", "Payment Reminders"],
-                    ].map(([key, label]) => (
-                        <label key={key} className="flex items-center justify-between gap-4">
-                            <span className="text-sm text-slate-700">{label}</span>
-                            <input
-                                type="checkbox"
-                                checked={reminders[key as keyof typeof reminders]}
-                                onChange={(e) =>
-                                    setReminders((current) => ({
-                                        ...current,
-                                        [key]: e.target.checked,
-                                    }))
-                                }
-                                className="h-4 w-4 accent-teal-700"
-                            />
-                        </label>
-                    ))}
-                </div>
-            </Panel>
+            <NotificationPreferences
+                form={form}
+                updateReminder={updateReminder}
+            />
 
             <div className="flex justify-end">
                 <button
-                    onClick={() => alert("Profile changes are currently in demo mode.")}
-                    className="flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-800"
+                    onClick={handleSave}
+                    disabled={isSaving}
+                    className="flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     <Save size={17} />
-                    Save Changes
+                    {isSaving ? "Saving..." : "Save Changes"}
                 </button>
             </div>
         </div>

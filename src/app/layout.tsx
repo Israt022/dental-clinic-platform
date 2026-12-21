@@ -6,6 +6,7 @@ import { ClinicFooter } from "@/components/layout/ClinicFooter";
 import { MobileQuickBookBar } from "@/components/layout/MobileQuickBookBar";
 import { MotionProvider } from "@/components/shared/MotionProvider";
 import "./globals.css";
+import { Toaster } from "react-hot-toast";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta-sans",
@@ -33,6 +34,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <ClinicFooter />
           <MobileQuickBookBar />
         </MotionProvider>
+        <Toaster
+          position="top-right"
+          reverseOrder={false}
+          toastOptions={{
+            duration: 3000,
+            style: {
+              borderRadius: "10px",
+              fontSize: "14px",
+            },
+          }}
+        />
       </body>
     </html>
   );
