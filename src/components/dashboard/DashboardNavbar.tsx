@@ -27,6 +27,14 @@ const ROLE_LABELS: Record<string, string> = {
     Dentist: "Dentist",
     Receptionist: "Receptionist",
 };
+const PROFILE_ROUTES: Record<string, string> = {
+    Patient: "/patient/profile",
+    Dentist: "/dentist/profile",
+    Receptionist: "/receptionist/profile",
+    ClinicAdmin: "/admin/profile",
+};
+
+
 
 export default function DashboardNavbar({
     title,
@@ -34,12 +42,15 @@ export default function DashboardNavbar({
 }: DashboardNavbarProps) {
     const router = useRouter();
 
+    const [userRole, setUserRole] = useState("");
+    const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
     const [profileOpen, setProfileOpen] = useState(false);
     const [displayName, setDisplayName] = useState("User");
     const [displayRole, setDisplayRole] = useState("Account");
     const [loggingOut, setLoggingOut] = useState(false);
 
     const profileRef = useRef<HTMLDivElement>(null);
+
 
     // Load authenticated user information
     useEffect(() => {
@@ -70,6 +81,34 @@ export default function DashboardNavbar({
                     data: { user },
                 } = await supabase.auth.getUser();
 
+                const {
+                    data: { session },
+                } = await supabase.auth.getSession();
+
+                const phoneAccessToken = localStorage.getItem("phoneOtpAccessToken");
+                const accessToken = phoneAccessToken || session?.access_token;
+
+                if (accessToken && (!role || role === "Patient")) {
+                    const response = await fetch(
+                        `${process.env.NEXT_PUBLIC_API_URL}/patient/profile`,
+                        {
+                            headers: {
+                                Authorization: `Bearer ${accessToken}`,
+                            },
+                            cache: "no-store",
+                        }
+                    );
+
+                    if (response.ok) {
+                        const result = await response.json();
+
+                        if (result.success) {
+                            name = result.data.name || name;
+                            setAvatarUrl(result.data.avatar || null);
+                        }
+                    }
+                }
+
                 if (user) {
                     name =
                         user.user_metadata?.full_name ||
@@ -81,15 +120,25 @@ export default function DashboardNavbar({
 
                 // Staff role saved after MFA verification
                 const staffRole = localStorage.getItem("staffRole");
+                const phoneRole = phoneUser
+                    ? JSON.parse(phoneUser).role
+                    : "";
 
-                if (staffRole) {
-                    role = staffRole;
-                }
+                role = staffRole || phoneRole || role;
 
                 if (!active) return;
 
                 setDisplayName(name || "User");
                 setDisplayRole(ROLE_LABELS[role] || "Patient Account");
+                setUserRole(role);
+
+                console.log("Detected user role:", role);
+
+                if (!active) return;
+
+                setDisplayName(name || "User");
+                setDisplayRole(ROLE_LABELS[role] || "Patient Account");
+                setUserRole(role);
             } catch (error) {
                 console.error("Failed to load dashboard user:", error);
             }
@@ -242,8 +291,16 @@ export default function DashboardNavbar({
                         className="flex min-h-11 items-center gap-2 rounded-xl border border-transparent px-2 py-1.5 transition-colors hover:border-border-clinical hover:bg-ice sm:gap-3 sm:px-3"
                     >
                         {/* Avatar */}
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-navy text-xs font-bold text-white ring-2 ring-teal/20">
-                            {initials || "U"}
+                        <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-navy text-xs font-bold text-white ring-2 ring-teal/20">
+                            {avatarUrl ? (
+                                <img
+                                    src={avatarUrl}
+                                    alt="Profile"
+                                    className="size-full object-cover"
+                                />
+                            ) : (
+                                initials || "U"
+                            )}
                         </span>
 
                         {/* User information */}
@@ -273,8 +330,16 @@ export default function DashboardNavbar({
                             {/* Profile information */}
                             <div className="border-b border-border-clinical bg-ice/60 p-4">
                                 <div className="flex items-center gap-3">
-                                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-bold text-white">
-                                        {initials || "U"}
+                                    <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-navy text-sm font-bold text-white">
+                                        {avatarUrl ? (
+                                            <img
+                                                src={avatarUrl}
+                                                alt="Profile"
+                                                className="size-full object-cover"
+                                            />
+                                        ) : (
+                                            initials || "U"
+                                        )}
                                     </span>
 
                                     <div className="min-w-0">
@@ -296,9 +361,18 @@ export default function DashboardNavbar({
                                     role="menuitem"
                                     onClick={() => {
                                         setProfileOpen(false);
-                                        router.push("/profile");
+
+                                        const profileRoute = PROFILE_ROUTES[userRole];
+
+                                        if (profileRoute) {
+                                            router.push(profileRoute);
+                                        } else {
+                                            console.error("Unknown user role:", userRole);
+                                        }
                                     }}
                                     className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-navy transition-colors hover:bg-ice"
+
+
                                 >
                                     <UserRound className="size-4 text-navy-muted" />
                                     My Profile
