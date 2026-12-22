@@ -28,12 +28,6 @@ const ROLE_LABELS: Record<string, string> = {
     Dentist: "Dentist",
     Receptionist: "Receptionist",
 };
-const PROFILE_ROUTES: Record<string, string> = {
-    Patient: "/patient/profile",
-    Dentist: "/dentist/profile",
-    Receptionist: "/receptionist/profile",
-    ClinicAdmin: "/admin/profile",
-};
 
 
 
@@ -60,31 +54,26 @@ export default function DashboardNavbar({
     const profileRef = useRef<HTMLDivElement>(null);
 
 
+
     // Load authenticated user information
     useEffect(() => {
         let active = true;
 
         const loadUserInfo = async () => {
             try {
-                let name = "";
-                let role = "";
+                const phoneUserRaw = localStorage.getItem("phoneOtpUser");
+                const staffRole = localStorage.getItem("staffRole");
 
-                // Phone OTP user
-                const phoneUser = localStorage.getItem("phoneOtpUser");
+                let phoneUser: any = null;
 
-                if (phoneUser) {
-                    const parsedUser = JSON.parse(phoneUser);
-
-                    name =
-                        parsedUser.name ||
-                        parsedUser.fullName ||
-                        parsedUser.full_name ||
-                        "";
-
-                    role = parsedUser.role || "";
+                try {
+                    phoneUser = phoneUserRaw
+                        ? JSON.parse(phoneUserRaw)
+                        : null;
+                } catch {
+                    phoneUser = null;
                 }
 
-                // Supabase authenticated user
                 const {
                     data: { user },
                 } = await supabase.auth.getUser();
@@ -93,12 +82,40 @@ export default function DashboardNavbar({
                     data: { session },
                 } = await supabase.auth.getSession();
 
-                const phoneAccessToken = localStorage.getItem("phoneOtpAccessToken");
-                const accessToken = phoneAccessToken || session?.access_token;
+                const phoneAccessToken = localStorage.getItem(
+                    "phoneOtpAccessToken"
+                );
 
-                if (accessToken && (!role || role === "Patient")) {
+                const accessToken =
+                    phoneAccessToken || session?.access_token;
+
+                const role =
+                    staffRole ||
+                    phoneUser?.role ||
+                    user?.user_metadata?.role ||
+                    "Patient";
+
+                let name =
+                    phoneUser?.name ||
+                    phoneUser?.fullName ||
+                    phoneUser?.full_name ||
+                    user?.user_metadata?.full_name ||
+                    user?.user_metadata?.name ||
+                    user?.email?.split("@")[0] ||
+                    "User";
+
+                let avatar: string | null = null;
+
+                const profileEndpoints: Record<string, string> = {
+                    Patient: "/patient/profile",
+                    Dentist: "/doctor/profile",
+                };
+
+                const endpoint = profileEndpoints[role];
+
+                if (accessToken && endpoint) {
                     const response = await fetch(
-                        `${process.env.NEXT_PUBLIC_API_URL}/patient/profile`,
+                        `${process.env.NEXT_PUBLIC_API_URL}${endpoint}`,
                         {
                             headers: {
                                 Authorization: `Bearer ${accessToken}`,
@@ -107,55 +124,35 @@ export default function DashboardNavbar({
                         }
                     );
 
-                    if (response.ok) {
-                        const result = await response.json();
+                    const result = await response.json();
 
-                        if (result.success) {
-                            name = result.data.name || name;
-                            setAvatarUrl(result.data.avatar || null);
-                        }
+                    if (response.ok && result.success && result.data) {
+                        name = result.data.name || name;
+                        avatar = result.data.avatar || null;
                     }
                 }
 
-                if (user) {
-                    name =
-                        user.user_metadata?.full_name ||
-                        user.user_metadata?.name ||
-                        name ||
-                        user.email?.split("@")[0] ||
-                        "User";
-                }
-
-                // Staff role saved after MFA verification
-                const staffRole = localStorage.getItem("staffRole");
-                const phoneRole = phoneUser
-                    ? JSON.parse(phoneUser).role
-                    : "";
-
-                role = staffRole || phoneRole || role;
-
                 if (!active) return;
 
-                setDisplayName(name || "User");
+                setDisplayName(name);
                 setDisplayRole(ROLE_LABELS[role] || "Patient Account");
-
-                console.log("Detected user role:", role);
-
-                if (!active) return;
-
-                setDisplayName(name || "User");
-                setDisplayRole(ROLE_LABELS[role] || "Patient Account");
+                setAvatarUrl(avatar);
             } catch (error) {
                 console.error("Failed to load dashboard user:", error);
             }
         };
 
-        loadUserInfo();
+        void loadUserInfo();
+
+        // Refresh navbar after profile updates
+        window.addEventListener("profile-updated", loadUserInfo);
 
         return () => {
             active = false;
+            window.removeEventListener("profile-updated", loadUserInfo);
         };
     }, []);
+
 
     // Close dropdown on outside click or Escape
     useEffect(() => {
