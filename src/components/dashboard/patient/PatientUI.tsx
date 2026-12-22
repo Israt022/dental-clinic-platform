@@ -77,6 +77,14 @@ interface StatCardProps {
     icon: IconType;
 }
 
+interface StatCardProps {
+    label?: string;
+    title?: string;
+    value: string;
+    detail?: string;
+    icon: IconType;
+}
+
 export function StatCard({
     label,
     title,
@@ -86,29 +94,30 @@ export function StatCard({
 }: StatCardProps) {
     return (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-slate-500">
-                    {label || title}
-                </p>
+            <div className="flex items-start justify-between gap-3">
+                <div>
+                    <p className="text-sm font-medium text-slate-500">
+                        {label ?? title ?? "Statistics"}
+                    </p>
 
-                <div className="rounded-xl bg-[#E8F5F3] p-2.5 text-[#0F766E]">
+                    <p className="mt-3 text-3xl font-bold text-[#0F2942]">
+                        {value}
+                    </p>
+
+                    {detail && (
+                        <p className="mt-1 text-xs text-slate-500">
+                            {detail}
+                        </p>
+                    )}
+                </div>
+
+                <div className="shrink-0 rounded-xl bg-[#E8F5F3] p-2.5 text-[#0F766E]">
                     <Icon size={20} />
                 </div>
             </div>
-
-            <p className="mt-4 text-2xl font-bold text-[#0F2942]">
-                {value}
-            </p>
-
-            {detail && (
-                <p className="mt-1 text-xs text-slate-500">
-                    {detail}
-                </p>
-            )}
         </div>
     );
 }
-
 interface StatusBadgeProps {
     status: string;
 }
