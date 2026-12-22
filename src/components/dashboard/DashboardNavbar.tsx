@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import {
     Bell,
     ChevronDown,
+    Home,
     LogOut,
     Menu,
     Settings,
@@ -366,6 +367,18 @@ export default function DashboardNavbar({
                                     role="menuitem"
                                     onClick={() => {
                                         setProfileOpen(false);
+                                        router.push("/");
+                                    }}
+                                    className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-navy transition-colors hover:bg-ice"
+                                >
+                                    <Home className="size-4 text-navy-muted" />
+                                    Home
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                        setProfileOpen(false);
 
                                         if (profileRoute) {
                                             router.push(profileRoute);
@@ -394,6 +407,7 @@ export default function DashboardNavbar({
                                     <Settings className="size-4 text-navy-muted" />
                                     Settings
                                 </button>
+
 
                                 <div className="my-2 border-t border-border-clinical" />
 
