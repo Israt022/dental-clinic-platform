@@ -1,0 +1,38 @@
+import AppointmentRow, {
+    type AppointmentRowData,
+} from "./AppointmentRow";
+
+interface AppointmentAgendaProps {
+    appointments: AppointmentRowData[];
+    onStartConsultation: (appointment: AppointmentRowData) => void;
+}
+
+export default function AppointmentAgenda({
+    appointments,
+    onStartConsultation,
+}: AppointmentAgendaProps) {
+    if (appointments.length === 0) {
+        return (
+            <div className="rounded-2xl border border-dashed border-gray-200 bg-white px-5 py-12 text-center">
+                <p className="font-semibold text-[#0F2942]">
+                    No appointments scheduled
+                </p>
+                <p className="mt-1 text-sm text-gray-500">
+                    There are no appointments for this date.
+                </p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-3">
+            {appointments.map((appointment) => (
+                <AppointmentRow
+                    key={appointment.id}
+                    appointment={appointment}
+                    onStartConsultation={onStartConsultation}
+                />
+            ))}
+        </div>
+    );
+}
