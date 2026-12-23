@@ -2,10 +2,7 @@
 
 import { Calendar, Clock, ShieldCheck, UserRound } from "lucide-react";
 import { motion } from "motion/react";
-import { DOCTORS } from "@/data/doctors";
-import type { SlotPeriod } from "@/types/clinic";
-
-const PERIODS: SlotPeriod[] = ["Morning", "Afternoon", "Evening"];
+import type { BookingAvailability } from "@/services/appointments";
 
 interface Dentist {
   id: string;
@@ -18,9 +15,12 @@ interface Dentist {
 interface DoctorSlotStepProps {
   doctors: Dentist[];
   isLoadingDoctors: boolean;
+  isLoadingAvailability: boolean;
   selectedDoctorId: string;
   selectedDate: string;
   selectedSlotTime: string;
+  availableDates: string[];
+  availability: BookingAvailability | null;
   totalDurationMins: number;
   bufferMins: number;
   onSelectDoctor: (id: string) => void;
@@ -29,12 +29,46 @@ interface DoctorSlotStepProps {
   errorMessage?: string;
 }
 
+const PERIODS = [
+  { key: "morning", label: "Morning" },
+  { key: "afternoon", label: "Afternoon" },
+  { key: "evening", label: "Evening" },
+] as const;
+
+function formatDate(dateString: string) {
+  const date = new Date(`${dateString}T00:00:00+06:00`);
+
+  return {
+    day: date.toLocaleDateString("en-US", {
+      weekday: "short",
+      timeZone: "Asia/Dhaka",
+    }),
+    date: date.toLocaleDateString("en-US", {
+      day: "numeric",
+      month: "short",
+      timeZone: "Asia/Dhaka",
+    }),
+  };
+}
+
+function formatTime(dateString: string) {
+  return new Date(dateString).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Dhaka",
+  });
+}
+
 export function DoctorSlotStep({
-  doctors,
-  isLoadingDoctors,
+  doctors = [],
+  isLoadingDoctors = false,
+  isLoadingAvailability = false,
   selectedDoctorId,
   selectedDate,
   selectedSlotTime,
+  availableDates = [],
+  availability,
   totalDurationMins,
   bufferMins,
   onSelectDoctor,
@@ -42,17 +76,8 @@ export function DoctorSlotStep({
   onSelectSlot,
   errorMessage,
 }: DoctorSlotStepProps) {
-
-  const scheduleDoctor = DOCTORS[0];
-
-  const activeDay =
-    scheduleDoctor.weeklySchedule.find(
-      (day) => day.dateLabel === selectedDate
-    ) ?? scheduleDoctor.weeklySchedule[0];
-
   return (
     <div className="space-y-6">
-      {/* Doctor Selection */}
       <div className="rounded-card border border-border-clinical bg-canvas p-5">
         <h2 className="flex items-center gap-2 text-lg font-bold text-navy">
           <UserRound className="h-5 w-5 text-teal" strokeWidth={1.5} />
@@ -65,7 +90,7 @@ export function DoctorSlotStep({
           </p>
         ) : doctors.length === 0 ? (
           <p className="mt-4 text-sm text-crimson">
-            No doctors available.
+            No doctors available at this branch.
           </p>
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -107,109 +132,137 @@ export function DoctorSlotStep({
         )}
       </div>
 
-      {/* Date & Mock Live Slot Grid */}
       <div className="rounded-card border border-border-clinical bg-canvas p-5">
         <div className="flex flex-col gap-2 border-b border-border-clinical pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-bold text-navy">
               <Calendar className="h-5 w-5 text-teal" strokeWidth={1.5} />
-              2. Select Date &amp; Illustrative Chair Slot
+              2. Select Date &amp; Live Chair Slot
             </h2>
-            <p className="mt-1 text-xs text-navy-muted/80 tabular-nums">
+            <p className="mt-1 text-xs text-navy-muted tabular-nums">
               Estimated chair block: {totalDurationMins} min procedure +{" "}
               {bufferMins} min sanitization ={" "}
-              <strong>{totalDurationMins + bufferMins} min</strong> (Demo UI)
+              <strong>{totalDurationMins + bufferMins} min</strong>
             </p>
           </div>
+
           <span className="inline-flex items-center gap-1 rounded-full bg-ice px-3 py-1 text-[11px] font-medium text-navy-muted ring-1 ring-border-clinical">
-            <ShieldCheck className="h-3.5 w-3.5 text-teal" strokeWidth={1.5} />
-            Frontend Mock Slots Only
+            <ShieldCheck
+              className="h-3.5 w-3.5 text-teal"
+              strokeWidth={1.5}
+            />
+            Live Availability
           </span>
         </div>
 
-        {/* Date Tabs */}
         <div className="mt-4 flex flex-wrap gap-2">
-          {scheduleDoctor.weeklySchedule.map((day) => {
-            const isSelected = activeDay.dateLabel === day.dateLabel;
+          {availableDates.map((dateString) => {
+            const date = formatDate(dateString);
+            const isSelected = selectedDate === dateString;
+
             return (
               <button
-                key={day.dateLabel}
+                key={dateString}
                 type="button"
-                onClick={() => {
-                  onSelectDate(day.dateLabel);
-                  onSelectSlot("");
-                }}
+                onClick={() => onSelectDate(dateString)}
                 className={`min-h-touch rounded-lg border px-4 py-2 text-left transition-colors ${isSelected
                   ? "border-teal bg-mint text-navy"
                   : "border-border-clinical bg-ice text-navy-muted hover:border-teal/50"
                   }`}
               >
-                <span className="block text-xs font-bold">{day.dayLabel}</span>
-                <span className="block text-[11px] tabular-nums opacity-80">
-                  {day.dateLabel}
+                <span className="block text-xs font-bold">{date.day}</span>
+                <span className="block text-[11px] tabular-nums">
+                  {date.date}
                 </span>
               </button>
             );
           })}
         </div>
 
-        {/* Morning / Afternoon / Evening Slot Groups */}
-        <motion.div
-          key={`${selectedDoctorId}-${activeDay.dateLabel}`}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
-          className="mt-6 space-y-5"
-        >
-          {PERIODS.map((period) => {
-            const periodSlots = activeDay.slots.filter(
-              (slot) => slot.period === period
-            );
-            if (periodSlots.length === 0) return null;
+        {isLoadingAvailability ? (
+          <div className="mt-6 rounded-lg bg-ice p-5 text-center text-sm text-navy-muted">
+            Checking live chair availability...
+          </div>
+        ) : !selectedDoctorId ? (
+          <p className="mt-6 text-sm text-navy-muted">
+            Select a specialist to view available slots.
+          </p>
+        ) : !availability ? (
+          <p className="mt-6 rounded-lg bg-ice p-5 text-center text-sm text-navy-muted">
+            No availability data found for this date.
+          </p>
+        ) : (
+          <motion.div
+            key={`${selectedDoctorId}-${selectedDate}`}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="mt-6 space-y-5"
+          >
+            {PERIODS.map(({ key, label }) => {
+              const slots = availability.groupedSlots[key] ?? [];
 
-            return (
-              <div key={period} className="space-y-2">
-                <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-navy-muted">
-                  <Clock className="h-3.5 w-3.5 text-teal" strokeWidth={1.5} />
-                  {period}
-                </h3>
-                <div className="flex flex-wrap gap-2.5">
-                  {periodSlots.map((slot) => {
-                    const isSelected = selectedSlotTime === slot.time;
+              if (slots.length === 0) return null;
 
-                    if (!slot.isAvailable) {
+              return (
+                <div key={key} className="space-y-2">
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-navy-muted">
+                    <Clock
+                      className="h-3.5 w-3.5 text-teal"
+                      strokeWidth={1.5}
+                    />
+                    {label}
+                  </h3>
+
+                  <div className="flex flex-wrap gap-2.5">
+                    {slots.map((slot) => {
+                      const isSelected = selectedSlotTime === slot.startTime;
+                      const isAvailable =
+                        Array.isArray(slot.availableChairs) &&
+                        slot.availableChairs.length > 0;
+
+                      if (!isAvailable) {
+                        return (
+                          <span
+                            key={slot.startTime}
+                            aria-disabled="true"
+                            className="inline-flex min-h-touch cursor-not-allowed items-center rounded-lg border border-border-clinical bg-ice px-4 text-xs font-medium text-navy-muted/45 line-through tabular-nums"
+                          >
+                            {formatTime(slot.startTime)}
+                          </span>
+                        );
+                      }
+
                       return (
-                        <span
-                          key={slot.id}
-                          aria-disabled="true"
-                          className="inline-flex min-h-touch cursor-not-allowed items-center rounded-lg border border-border-clinical bg-ice px-4 text-xs font-medium text-navy-muted/45 line-through tabular-nums"
+                        <motion.button
+                          key={slot.startTime}
+                          type="button"
+                          whileTap={{ scale: 0.97 }}
+                          onClick={() => onSelectSlot(slot.startTime)}
+                          aria-pressed={isSelected}
+                          className={`min-h-touch rounded-lg border px-4 text-xs font-semibold tabular-nums transition-colors ${isSelected
+                            ? "border-teal bg-teal text-canvas"
+                            : "border-teal/35 bg-mint text-teal hover:bg-teal hover:text-canvas"
+                            }`}
                         >
-                          {slot.time}
-                        </span>
+                          {formatTime(slot.startTime)}
+                        </motion.button>
                       );
-                    }
-
-                    return (
-                      <motion.button
-                        key={slot.id}
-                        type="button"
-                        whileTap={{ scale: 0.97 }}
-                        onClick={() => onSelectSlot(slot.time)}
-                        aria-pressed={isSelected}
-                        className={`min-h-touch rounded-lg border px-4 text-xs font-semibold tabular-nums transition-colors ${isSelected
-                          ? "border-teal bg-teal text-canvas"
-                          : "border-teal/35 bg-mint text-teal hover:bg-teal hover:text-canvas"
-                          }`}
-                      >
-                        {slot.time}
-                      </motion.button>
-                    );
-                  })}
+                    })}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </motion.div>
+              );
+            })}
+
+            {Object.values(availability.groupedSlots).every(
+              (slots) => slots.length === 0
+            ) && (
+                <p className="rounded-lg bg-ice p-4 text-sm text-navy-muted">
+                  No available slots for this date. Please choose another date.
+                </p>
+              )}
+          </motion.div>
+        )}
 
         {errorMessage && (
           <p role="alert" className="mt-4 text-xs font-semibold text-crimson">
