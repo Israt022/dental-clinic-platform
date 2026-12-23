@@ -1,17 +1,23 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
 import {
     BadgeCheck,
     Building2,
+    ChevronLeft,
+    ChevronRight,
     Clock,
     Edit3,
     Eye,
     EyeOff,
     Stethoscope,
 } from "lucide-react";
-import { CLINIC_BRANCHES } from "@/data/clinic";
 import type { ServiceCategory } from "@/types/clinic";
+import type { CmsClinicBranch } from "@/services/cmsClinic";
 
 export interface ShiftRuleItem {
-    weekday: number; // 0 = Sun .. 6 = Sat
+    weekday: number;
     dayLabel: string;
     enabled: boolean;
     startTime: string;
@@ -41,15 +47,38 @@ export interface AdminDoctorRecord {
 
 interface DoctorCmsTableProps {
     doctors: AdminDoctorRecord[];
+    branches: CmsClinicBranch[];
     onEdit: (doctor: AdminDoctorRecord) => void;
     onTogglePublic: (userId: string) => void;
 }
 
+const PAGE_SIZE = 5;
+
 export default function DoctorCmsTable({
     doctors,
+    branches,
     onEdit,
     onTogglePublic,
 }: DoctorCmsTableProps) {
+    const [currentPage, setCurrentPage] = useState(1);
+
+    const totalPages = Math.ceil(doctors.length / PAGE_SIZE);
+    const startIndex = (currentPage - 1) * PAGE_SIZE;
+    const paginatedDoctors = doctors.slice(
+        startIndex,
+        startIndex + PAGE_SIZE,
+    );
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [doctors]);
+
+    useEffect(() => {
+        if (currentPage > Math.max(totalPages, 1)) {
+            setCurrentPage(Math.max(totalPages, 1));
+        }
+    }, [currentPage, totalPages]);
+
     if (doctors.length === 0) {
         return (
             <div className="rounded-2xl border border-border-clinical bg-white px-6 py-14 text-center">
@@ -81,24 +110,22 @@ export default function DoctorCmsTable({
                     </thead>
 
                     <tbody className="divide-y divide-border-clinical">
-                        {doctors.map((doc) => {
+                        {paginatedDoctors.map((doc) => {
                             const activeShifts = doc.shiftRules.filter(
-                                (s) => s.enabled,
+                                (shift) => shift.enabled,
                             );
-                            const branchNames = doc.branchIds
-                                .map(
-                                    (id) =>
-                                        CLINIC_BRANCHES.find((b) => b.id === id)
-                                            ?.name ?? id,
-                                )
-                                .filter(Boolean);
+
+                            const branchNames = doc.branchIds.map(
+                                (id) =>
+                                    branches.find((branch) => branch.id === id)
+                                        ?.name ?? id,
+                            );
 
                             return (
                                 <tr
                                     key={doc.userId}
                                     className="transition-colors hover:bg-ice/30"
                                 >
-                                    {/* Linked Staff Account */}
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-3">
                                             <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-teal/10 text-sm font-bold text-teal">
@@ -112,11 +139,10 @@ export default function DoctorCmsTable({
                                                     {doc.email}
                                                 </p>
                                                 <span
-                                                    className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                                        doc.accountActive
+                                                    className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${doc.accountActive
                                                             ? "bg-emerald-50 text-emerald-700"
                                                             : "bg-rose-50 text-rose-700"
-                                                    }`}
+                                                        }`}
                                                 >
                                                     Staff Account:{" "}
                                                     {doc.accountActive
@@ -127,7 +153,6 @@ export default function DoctorCmsTable({
                                         </div>
                                     </td>
 
-                                    {/* Clinical Profile */}
                                     <td className="px-6 py-4 text-xs">
                                         {doc.profileConfigured ? (
                                             <div className="space-y-1">
@@ -150,17 +175,16 @@ export default function DoctorCmsTable({
                                         )}
                                     </td>
 
-                                    {/* Branches */}
                                     <td className="px-6 py-4 text-xs">
                                         {branchNames.length > 0 ? (
                                             <div className="flex flex-wrap gap-1.5">
-                                                {branchNames.map((bName) => (
+                                                {branchNames.map((name) => (
                                                     <span
-                                                        key={bName}
+                                                        key={name}
                                                         className="inline-flex items-center gap-1 rounded-lg border border-border-clinical bg-ice px-2.5 py-1 font-medium text-navy"
                                                     >
                                                         <Building2 className="size-3 text-teal" />
-                                                        {bName}
+                                                        {name}
                                                     </span>
                                                 ))}
                                             </div>
@@ -171,23 +195,20 @@ export default function DoctorCmsTable({
                                         )}
                                     </td>
 
-                                    {/* Shift Rules Summary */}
                                     <td className="px-6 py-4 text-xs text-navy-muted tabular-nums">
                                         {activeShifts.length > 0 ? (
                                             <div>
                                                 <p className="flex items-center gap-1 font-semibold text-navy">
                                                     <Clock className="size-3.5 text-teal" />
-                                                    {activeShifts.length} days /
-                                                    week
+                                                    {activeShifts.length} days / week
                                                 </p>
                                                 <p className="mt-0.5">
                                                     {activeShifts[0].startTime} –{" "}
                                                     {activeShifts[0].endTime}
                                                 </p>
                                                 <p className="text-[11px] text-navy-muted/80">
-                                                    Break:{" "}
-                                                    {activeShifts[0].breakStart}
-                                                    –{activeShifts[0].breakEnd}
+                                                    Break: {activeShifts[0].breakStart}–
+                                                    {activeShifts[0].breakEnd}
                                                 </p>
                                             </div>
                                         ) : (
@@ -195,19 +216,15 @@ export default function DoctorCmsTable({
                                         )}
                                     </td>
 
-                                    {/* Public Visibility */}
                                     <td className="px-6 py-4">
                                         <button
                                             type="button"
                                             disabled={!doc.profileConfigured}
-                                            onClick={() =>
-                                                onTogglePublic(doc.userId)
-                                            }
-                                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-45 ${
-                                                doc.isPublic
+                                            onClick={() => onTogglePublic(doc.userId)}
+                                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-45 ${doc.isPublic
                                                     ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                                                     : "bg-ice text-navy-muted hover:bg-border-clinical/40"
-                                            }`}
+                                                }`}
                                         >
                                             {doc.isPublic ? (
                                                 <Eye className="size-3.5" />
@@ -218,7 +235,6 @@ export default function DoctorCmsTable({
                                         </button>
                                     </td>
 
-                                    {/* Action */}
                                     <td className="px-6 py-4 text-right">
                                         <button
                                             type="button"
@@ -238,12 +254,52 @@ export default function DoctorCmsTable({
                 </table>
             </div>
 
-            <div className="border-t border-border-clinical px-6 py-3">
+            <div className="flex flex-col gap-3 border-t border-border-clinical px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-navy-muted">
-                    Showing {doctors.length} existing Dentist account
-                    {doctors.length !== 1 ? "s" : ""} (Mock Data — accounts
-                    originate from Staff Management)
+                    Showing{" "}
+                    <span className="font-semibold text-navy">
+                        {startIndex + 1}–{Math.min(startIndex + PAGE_SIZE, doctors.length)}
+                    </span>{" "}
+                    of{" "}
+                    <span className="font-semibold text-navy">
+                        {doctors.length}
+                    </span>{" "}
+                    Dentist accounts
                 </p>
+
+                {totalPages > 1 && (
+                    <div className="flex items-center justify-end gap-2">
+                        <button
+                            type="button"
+                            disabled={currentPage === 1}
+                            onClick={() =>
+                                setCurrentPage((page) => Math.max(1, page - 1))
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-border-clinical px-3 py-2 text-xs font-semibold text-navy transition hover:border-teal hover:text-teal disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            <ChevronLeft size={15} />
+                            Previous
+                        </button>
+
+                        <span className="min-w-20 text-center text-xs font-medium text-navy-muted">
+                            Page {currentPage} of {totalPages}
+                        </span>
+
+                        <button
+                            type="button"
+                            disabled={currentPage === totalPages}
+                            onClick={() =>
+                                setCurrentPage((page) =>
+                                    Math.min(totalPages, page + 1),
+                                )
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-border-clinical px-3 py-2 text-xs font-semibold text-navy transition hover:border-teal hover:text-teal disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            Next
+                            <ChevronRight size={15} />
+                        </button>
+                    </div>
+                )}
             </div>
         </div>
     );

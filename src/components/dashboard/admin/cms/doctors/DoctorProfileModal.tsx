@@ -6,15 +6,16 @@ import type {
     AdminDoctorRecord,
     ShiftRuleItem,
 } from "@/components/dashboard/admin/cms/doctors/DoctorCmsTable";
-import { CLINIC_BRANCHES } from "@/data/clinic";
+import type { CmsClinicBranch } from "@/services/cmsClinic";
 import type { ServiceCategory } from "@/types/clinic";
 
 interface DoctorProfileModalProps {
     isOpen: boolean;
     doctor: AdminDoctorRecord | null;
     allDoctors: AdminDoctorRecord[];
+    branches: CmsClinicBranch[];
     onClose: () => void;
-    onSave: (updated: AdminDoctorRecord) => void;
+    onSave: (updated: AdminDoctorRecord) => Promise<void>;
 }
 
 const SPECIALTIES: ServiceCategory[] = [
@@ -46,6 +47,7 @@ export default function DoctorProfileModal({
     isOpen,
     doctor,
     allDoctors,
+    branches,
     onClose,
     onSave,
 }: DoctorProfileModalProps) {
@@ -64,23 +66,26 @@ export default function DoctorProfileModal({
     );
     const [licenseNo, setLicenseNo] = useState(activeDentist?.licenseNo ?? "");
     const [yearsExperience, setYearsExperience] = useState(
-        activeDentist?.yearsExperience ?? 5,
+        activeDentist?.yearsExperience ?? 0,
     );
     const [bio, setBio] = useState(activeDentist?.bio ?? "");
     const [portraitUrl, setPortraitUrl] = useState(
         activeDentist?.portraitUrl ?? PORTRAIT_PRESETS[0],
     );
     const [languagesText, setLanguagesText] = useState(
-        activeDentist?.languages.join(", ") ?? "English, Bengali",
+        activeDentist?.languages.join(", ") ?? "",
     );
     const [branchIds, setBranchIds] = useState<string[]>(
-        activeDentist?.branchIds ?? [CLINIC_BRANCHES[0].id],
+        activeDentist?.branchIds ?? [],
     );
     const [shiftRules, setShiftRules] = useState<ShiftRuleItem[]>(
         activeDentist?.shiftRules ?? [],
     );
-    const [isPublic, setIsPublic] = useState(activeDentist?.isPublic ?? true);
+    const [isPublic, setIsPublic] = useState(
+        activeDentist?.isPublic ?? false,
+    );
     const [error, setError] = useState("");
+    const [isSaving, setIsSaving] = useState(false);
 
     if (!isOpen || !activeDentist) return null;
 
@@ -117,8 +122,11 @@ export default function DoctorProfileModal({
         );
     };
 
-    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+
+        if (isSaving) return;
+
         setError("");
 
         if (!credentials.trim() || !licenseNo.trim() || !bio.trim()) {
@@ -127,6 +135,7 @@ export default function DoctorProfileModal({
             );
             return;
         }
+
         if (branchIds.length === 0) {
             setError("Assign at least one clinic branch.");
             return;
@@ -134,25 +143,35 @@ export default function DoctorProfileModal({
 
         const languages = languagesText
             .split(",")
-            .map((l) => l.trim())
+            .map((language) => language.trim())
             .filter(Boolean);
 
-        onSave({
-            ...activeDentist,
-            profileConfigured: true,
-            slug: activeDentist.slug || slugify(activeDentist.name),
-            credentials: credentials.trim(),
-            specialty,
-            licenseNo: licenseNo.trim(),
-            yearsExperience: Math.max(0, yearsExperience),
-            bio: bio.trim(),
-            portraitUrl: portraitUrl.trim() || PORTRAIT_PRESETS[0],
-            languages: languages.length > 0 ? languages : ["English"],
-            branchIds,
-            shiftRules,
-            isPublic,
-        });
-        onClose();
+        setIsSaving(true);
+
+        try {
+            await onSave({
+                ...activeDentist,
+                profileConfigured: true,
+                slug: activeDentist.slug || slugify(activeDentist.name),
+                credentials: credentials.trim(),
+                specialty,
+                licenseNo: licenseNo.trim(),
+                yearsExperience: Math.max(0, yearsExperience),
+                bio: bio.trim(),
+                portraitUrl: portraitUrl.trim() || PORTRAIT_PRESETS[0],
+                languages,
+                branchIds,
+                shiftRules,
+                isPublic,
+            });
+
+            // Parent save successful হলে modal close হবে।
+            onClose();
+        } catch {
+            setError("Failed to save clinical profile. Please try again.");
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     return (
@@ -344,23 +363,21 @@ export default function DoctorProfileModal({
                             Assign Clinic Branches
                         </span>
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                            {CLINIC_BRANCHES.map((branch) => {
+                            {branches.map((branch) => {
                                 const checked = branchIds.includes(branch.id);
+
                                 return (
                                     <label
                                         key={branch.id}
-                                        className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-xs font-medium transition ${
-                                            checked
-                                                ? "border-teal bg-mint text-navy"
-                                                : "border-border-clinical bg-white text-navy-muted"
-                                        }`}
+                                        className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-xs font-medium transition ${checked
+                                            ? "border-teal bg-mint text-navy"
+                                            : "border-border-clinical bg-white text-navy-muted"
+                                            }`}
                                     >
                                         <input
                                             type="checkbox"
                                             checked={checked}
-                                            onChange={() =>
-                                                toggleBranch(branch.id)
-                                            }
+                                            onChange={() => toggleBranch(branch.id)}
                                             className="size-4 accent-teal"
                                         />
                                         <span>{branch.name}</span>
@@ -488,10 +505,11 @@ export default function DoctorProfileModal({
                         </button>
                         <button
                             type="submit"
-                            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-teal px-5 text-sm font-semibold text-white hover:bg-teal-hover"
+                            disabled={isSaving}
+                            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-teal px-5 text-sm font-semibold text-white hover:bg-teal-hover disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             <Save className="size-4" />
-                            Save Clinical Profile
+                            {isSaving ? "Saving..." : "Save Clinical Profile"}
                         </button>
                     </div>
                 </form>
