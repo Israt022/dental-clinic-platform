@@ -38,6 +38,9 @@ export function BookingWizard() {
     totalBasePrice,
     totalDeposit,
 
+    dateAvailability,
+    isLoadingDateAvailability,
+
     handleToggleService,
     handleToggleGeneralExam,
     handleSelectBranch,
@@ -93,6 +96,9 @@ export function BookingWizard() {
                 patientErrors={patientErrors}
                 errorMessage={stepError}
                 doctorFetchError={doctorFetchError}
+                dateAvailability={dateAvailability}
+                isLoadingDateAvailability={isLoadingDateAvailability}
+
                 onToggleService={handleToggleService}
                 onToggleGeneralExam={handleToggleGeneralExam}
                 onSelectBranch={handleSelectBranch}

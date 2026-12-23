@@ -1,21 +1,22 @@
+
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { BookingWizard } from "@/components/appointments/BookingWizard";
 import { PageHeader } from "@/components/shared/PageHeader";
 
 export const metadata: Metadata = {
-  title: "Book Appointment (Demo Wizard) | Dental Care Platform",
+  title: "Book Appointment | Serene Dental Care",
   description:
-    "Interactive 4-step dental appointment booking wizard preview with mock chair slots and duration calculation.",
+    "Book your dental appointment by selecting a treatment, clinic branch, dentist, and available time slot.",
 };
 
 export default function BookAppointmentPage() {
   return (
     <>
       <PageHeader
-        badge="4-Step Appointment Wizard (Demo UI)"
+        badge="Online Appointment Booking"
         title="Schedule Your Dental Visit"
-        description="Select a treatment and clinic branch, pick an illustrative specialist chair slot, and preview your booking summary. No real booking or payment is processed."
+        description="Choose your treatment, preferred clinic branch, dentist, and available appointment time."
         breadcrumbs={[{ label: "Book Appointment" }]}
       />
 
@@ -24,7 +25,7 @@ export default function BookAppointmentPage() {
           <Suspense
             fallback={
               <div className="rounded-card border border-border-clinical bg-canvas p-8 text-sm text-navy-muted">
-                Loading appointment wizard...
+                Loading appointment booking...
               </div>
             }
           >

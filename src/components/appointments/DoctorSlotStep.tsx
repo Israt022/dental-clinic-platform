@@ -16,6 +16,9 @@ interface DoctorSlotStepProps {
   doctors: Dentist[];
   isLoadingDoctors: boolean;
   isLoadingAvailability: boolean;
+  dateAvailability: Record<string, boolean>;
+  isLoadingDateAvailability: boolean;
+
   selectedDoctorId: string;
   selectedDate: string;
   selectedSlotTime: string;
@@ -75,6 +78,8 @@ export function DoctorSlotStep({
   onSelectDate,
   onSelectSlot,
   errorMessage,
+  dateAvailability,
+  isLoadingDateAvailability,
 }: DoctorSlotStepProps) {
   return (
     <div className="space-y-6">
@@ -155,19 +160,53 @@ export function DoctorSlotStep({
           </span>
         </div>
 
+        {/* Choose another date */}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <label
+            htmlFor="booking-date"
+            className="text-sm font-semibold text-navy"
+          >
+            Choose another date
+          </label>
+
+          <input
+            id="booking-date"
+            type="date"
+            value={selectedDate}
+            min={new Date().toLocaleDateString("en-CA", {
+              timeZone: "Asia/Dhaka",
+            })}
+            onChange={(event) => {
+              if (event.target.value) {
+                onSelectDate(event.target.value);
+              }
+            }}
+            disabled={!selectedDoctorId}
+            className="rounded-lg border border-border-clinical bg-white px-3 py-2 text-sm text-navy disabled:cursor-not-allowed disabled:opacity-50"
+          />
+        </div>
+
         <div className="mt-4 flex flex-wrap gap-2">
           {availableDates.map((dateString) => {
             const date = formatDate(dateString);
             const isSelected = selectedDate === dateString;
 
+            const hasAvailability = dateAvailability[dateString] === true;
+
+            const isUnavailable =
+              !isLoadingDateAvailability && !hasAvailability;
+
             return (
               <button
                 key={dateString}
                 type="button"
+                disabled={!selectedDoctorId}
                 onClick={() => onSelectDate(dateString)}
-                className={`min-h-touch rounded-lg border px-4 py-2 text-left transition-colors ${isSelected
+                className={`min-h-touch rounded-lg border px-4 py-2 text-left transition-colors disabled:cursor-not-allowed ${isSelected
                   ? "border-teal bg-mint text-navy"
-                  : "border-border-clinical bg-ice text-navy-muted hover:border-teal/50"
+                  : isUnavailable
+                    ? "border-border-clinical bg-ice text-navy-muted/40"
+                    : "border-border-clinical bg-ice text-navy-muted hover:border-teal/50"
                   }`}
               >
                 <span className="block text-xs font-bold">{date.day}</span>
@@ -178,6 +217,7 @@ export function DoctorSlotStep({
             );
           })}
         </div>
+
 
         {isLoadingAvailability ? (
           <div className="mt-6 rounded-lg bg-ice p-5 text-center text-sm text-navy-muted">
@@ -217,9 +257,7 @@ export function DoctorSlotStep({
                   <div className="flex flex-wrap gap-2.5">
                     {slots.map((slot) => {
                       const isSelected = selectedSlotTime === slot.startTime;
-                      const isAvailable =
-                        Array.isArray(slot.availableChairs) &&
-                        slot.availableChairs.length > 0;
+                      const isAvailable = slot.availableChairs.length > 0;
 
                       if (!isAvailable) {
                         return (

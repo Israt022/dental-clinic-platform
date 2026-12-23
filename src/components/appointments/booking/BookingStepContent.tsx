@@ -31,6 +31,9 @@ interface BookingStepContentProps {
     patientErrors: PatientValidationErrors;
     errorMessage: string;
     doctorFetchError: string;
+    dateAvailability: Record<string, boolean>;
+    isLoadingDateAvailability: boolean;
+
     onToggleService: (slug: string) => void;
     onToggleGeneralExam: () => void;
     onSelectBranch: (branchId: string) => void;
@@ -57,6 +60,9 @@ export function BookingStepContent({
     patientErrors,
     errorMessage,
     doctorFetchError,
+    dateAvailability,
+    isLoadingDateAvailability,
+
     onToggleService,
     onToggleGeneralExam,
     onSelectBranch,
@@ -96,6 +102,8 @@ export function BookingStepContent({
                 availability={availability}
                 totalDurationMins={totalDurationMins}
                 bufferMins={bufferMins}
+                dateAvailability={dateAvailability}
+                isLoadingDateAvailability={isLoadingDateAvailability}
                 onSelectDoctor={onSelectDoctor}
                 onSelectDate={onSelectDate}
                 onSelectSlot={onSelectSlot}

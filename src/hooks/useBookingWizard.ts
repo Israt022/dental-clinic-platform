@@ -80,6 +80,12 @@ export function useBookingWizard() {
     const [availability, setAvailability] =
         useState<BookingAvailability | null>(null);
 
+    const [dateAvailability, setDateAvailability] = useState<
+        Record<string, boolean>
+    >({});
+    const [isLoadingDateAvailability, setIsLoadingDateAvailability] =
+        useState(false);
+
     const [isLoadingBranches, setIsLoadingBranches] = useState(true);
     const [isLoadingServices, setIsLoadingServices] = useState(true);
     const [isLoadingDoctors, setIsLoadingDoctors] = useState(false);
@@ -247,6 +253,74 @@ export function useBookingWizard() {
     );
 
     const serviceIdsKey = selectedServiceIds.join(",");
+
+    // Check availability for each date in the weekly calendar.
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadDateAvailability() {
+            setDateAvailability({});
+
+            if (
+                !draft.branchId ||
+                !draft.doctorId ||
+                selectedServiceIds.length === 0
+            ) {
+                setIsLoadingDateAvailability(false);
+                return;
+            }
+
+            setIsLoadingDateAvailability(true);
+
+            try {
+                const results = await Promise.all(
+                    availableDates.map(async (date) => {
+                        try {
+                            const result = await getBookingAvailability({
+                                branchId: draft.branchId,
+                                dentistId: draft.doctorId,
+                                date,
+                                serviceIds: selectedServiceIds,
+                            });
+
+                            return [
+                                date,
+                                result.slots.some(
+                                    (slot) => slot.availableChairs.length > 0
+                                )
+                            ] as const;
+                        } catch (error) {
+                            console.error(
+                                `DATE AVAILABILITY ERROR (${date}):`,
+                                error
+                            );
+
+                            return [date, false] as const;
+                        }
+                    })
+                );
+
+                if (!cancelled) {
+                    setDateAvailability(Object.fromEntries(results));
+                }
+            } finally {
+                if (!cancelled) {
+                    setIsLoadingDateAvailability(false);
+                }
+            }
+        }
+
+        loadDateAvailability();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [
+        draft.branchId,
+        draft.doctorId,
+        serviceIdsKey,
+        availableDates,
+    ]);
 
     // Fetch live availability for the selected dentist, date and services.
     useEffect(() => {
@@ -522,6 +596,9 @@ export function useBookingWizard() {
         isLoadingDoctors,
         isLoadingAvailability,
         dataError,
+
+        dateAvailability,
+        isLoadingDateAvailability,
 
         availableDates,
         selectedServices,
