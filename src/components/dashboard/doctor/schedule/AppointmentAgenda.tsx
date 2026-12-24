@@ -4,12 +4,18 @@ import AppointmentRow, {
 
 interface AppointmentAgendaProps {
     appointments: AppointmentRowData[];
+    busyId?: string | null;
     onStartConsultation: (appointment: AppointmentRowData) => void;
+    onMarkCompleted?: (appointment: AppointmentRowData) => void;
+    onBookFollowUp?: (appointment: AppointmentRowData) => void;
 }
 
 export default function AppointmentAgenda({
     appointments,
+    busyId,
     onStartConsultation,
+    onMarkCompleted,
+    onBookFollowUp,
 }: AppointmentAgendaProps) {
     if (appointments.length === 0) {
         return (
@@ -30,7 +36,10 @@ export default function AppointmentAgenda({
                 <AppointmentRow
                     key={appointment.id}
                     appointment={appointment}
+                    busyId={busyId}
                     onStartConsultation={onStartConsultation}
+                    onMarkCompleted={onMarkCompleted}
+                    onBookFollowUp={onBookFollowUp}
                 />
             ))}
         </div>

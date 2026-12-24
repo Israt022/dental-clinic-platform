@@ -8,6 +8,8 @@ interface ScheduleStatsProps {
         patientName: string | null;
         appointmentDate: string;
     } | null;
+    view: "day" | "week";
+    isToday: boolean;
 }
 
 function formatTime(date: string) {
@@ -15,6 +17,7 @@ function formatTime(date: string) {
         hour: "2-digit",
         minute: "2-digit",
         hour12: true,
+        timeZone: "Asia/Dhaka",
     });
 }
 
@@ -23,10 +26,19 @@ export default function ScheduleStats({
     waiting,
     completed,
     nextPatient,
+    view,
+    isToday,
 }: ScheduleStatsProps) {
+    const patientsLabel =
+        view === "week"
+            ? "Week's Patients"
+            : isToday
+              ? "Today's Patients"
+              : "Selected Day's Patients";
+
     const stats = [
         {
-            label: "Today's Patients",
+            label: patientsLabel,
             value: total,
             icon: Users,
             iconBg: "bg-blue-50",

@@ -1,6 +1,12 @@
 "use client";
 
-import { Clock, UserRound, ArrowRight } from "lucide-react";
+import {
+    ArrowRight,
+    CalendarPlus,
+    CheckCircle2,
+    Clock,
+    UserRound,
+} from "lucide-react";
 
 export type AppointmentStatus =
     | "Pending"
@@ -25,7 +31,10 @@ export interface AppointmentRowData {
 
 interface AppointmentRowProps {
     appointment: AppointmentRowData;
+    busyId?: string | null;
     onStartConsultation: (appointment: AppointmentRowData) => void;
+    onMarkCompleted?: (appointment: AppointmentRowData) => void;
+    onBookFollowUp?: (appointment: AppointmentRowData) => void;
 }
 
 const statusStyles: Record<AppointmentStatus, string> = {
@@ -48,9 +57,13 @@ const statusLabels: Record<AppointmentStatus, string> = {
 
 export default function AppointmentRow({
     appointment,
+    busyId,
     onStartConsultation,
+    onMarkCompleted,
+    onBookFollowUp,
 }: AppointmentRowProps) {
     const patientName = appointment.patient.name || "Guest Patient";
+    const isBusy = busyId === appointment.id;
 
     const time = new Date(appointment.appointmentDate).toLocaleTimeString(
         "en-US",
@@ -58,10 +71,17 @@ export default function AppointmentRow({
             hour: "2-digit",
             minute: "2-digit",
             hour12: true,
+            timeZone: "Asia/Dhaka",
         },
     );
 
     const canStart =
+        appointment.status === "CheckedIn" ||
+        appointment.status === "Confirmed" ||
+        appointment.status === "Pending";
+
+    const canComplete =
+        appointment.status === "InProgress" ||
         appointment.status === "CheckedIn" ||
         appointment.status === "Confirmed";
 
@@ -96,7 +116,7 @@ export default function AppointmentRow({
                 </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+            <div className="flex flex-wrap items-center gap-2.5 sm:justify-end">
                 <span
                     className={`rounded-full px-3 py-1.5 text-xs font-semibold ${statusStyles[appointment.status]}`}
                 >
@@ -105,12 +125,37 @@ export default function AppointmentRow({
 
                 {canStart && (
                     <button
+                        type="button"
                         onClick={() => onStartConsultation(appointment)}
-                        disabled={!appointment.patient.id}
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#173d5e] disabled:cursor-not-allowed disabled:opacity-50"
+                        disabled={isBusy}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#173d5e] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         Start Consultation
                         <ArrowRight size={14} />
+                    </button>
+                )}
+
+                {canComplete && onMarkCompleted && (
+                    <button
+                        type="button"
+                        onClick={() => onMarkCompleted(appointment)}
+                        disabled={isBusy}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
+                    >
+                        <CheckCircle2 size={14} />
+                        Mark Completed
+                    </button>
+                )}
+
+                {appointment.status !== "Cancelled" && onBookFollowUp && (
+                    <button
+                        type="button"
+                        onClick={() => onBookFollowUp(appointment)}
+                        disabled={isBusy}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-border-clinical bg-white px-3.5 py-2 text-xs font-semibold text-navy transition hover:border-teal hover:text-teal disabled:opacity-50"
+                    >
+                        <CalendarPlus size={14} />
+                        Follow-Up
                     </button>
                 )}
             </div>

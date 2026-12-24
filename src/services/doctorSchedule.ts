@@ -96,3 +96,79 @@ export async function getDoctorSchedule(
 
     return result;
 }
+
+export async function updateDoctorAppointmentStatus(
+    appointmentId: string,
+    status: "InProgress" | "Completed",
+): Promise<{ success: boolean; message: string }> {
+    if (!API_URL) {
+        throw new Error("API URL is not configured.");
+    }
+
+    const {
+        data: { session },
+    } = await supabase.auth.getSession();
+
+    if (!session?.access_token) {
+        throw new Error("Authentication required. Please login again.");
+    }
+
+    const response = await fetch(
+        `${API_URL}/appointments/doctor/${encodeURIComponent(appointmentId)}/status`,
+        {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${session.access_token}`,
+            },
+            body: JSON.stringify({ status }),
+        },
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(
+            result.message || "Failed to update appointment status.",
+        );
+    }
+
+    return result;
+}
+
+export async function bookDoctorFollowUp(payload: {
+    sourceAppointmentId: string;
+    appointmentDate: string;
+    reason?: string;
+}): Promise<{ success: boolean; message: string }> {
+    if (!API_URL) {
+        throw new Error("API URL is not configured.");
+    }
+
+    const {
+        data: { session },
+    } = await supabase.auth.getSession();
+
+    if (!session?.access_token) {
+        throw new Error("Authentication required. Please login again.");
+    }
+
+    const response = await fetch(`${API_URL}/appointments/doctor/follow-up`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify(payload),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(
+            result.message || "Failed to book follow-up appointment.",
+        );
+    }
+
+    return result;
+}

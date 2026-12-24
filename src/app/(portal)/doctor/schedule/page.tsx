@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { RefreshCw } from "lucide-react";
+import { CheckCircle2, RefreshCw } from "lucide-react";
 
 import ScheduleHeader from "@/components/dashboard/doctor/schedule/ScheduleHeader";
 import ScheduleStats from "@/components/dashboard/doctor/schedule/ScheduleStats";
@@ -10,9 +10,12 @@ import ScheduleToolbar from "@/components/dashboard/doctor/schedule/ScheduleTool
 import WeekView from "@/components/dashboard/doctor/schedule/WeekView";
 import AppointmentAgenda from "@/components/dashboard/doctor/schedule/AppointmentAgenda";
 import WaitingQueue from "@/components/dashboard/doctor/schedule/WaitingQueue";
+import FollowUpModal from "@/components/dashboard/doctor/schedule/FollowUpModal";
 
 import {
+    bookDoctorFollowUp,
     getDoctorSchedule,
+    updateDoctorAppointmentStatus,
     type DoctorScheduleResponse,
 } from "@/services/doctorSchedule";
 
@@ -21,11 +24,7 @@ import type { AppointmentRowData } from "@/components/dashboard/doctor/schedule/
 type ScheduleView = "day" | "week";
 
 function formatDate(date: Date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
+    return date.toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
 }
 
 function getWeekDates(date: Date) {
@@ -54,6 +53,10 @@ export default function DoctorSchedulePage() {
     >([]);
 
     const [loading, setLoading] = useState(true);
+    const [busyId, setBusyId] = useState<string | null>(null);
+    const [followUpTarget, setFollowUpTarget] =
+        useState<AppointmentRowData | null>(null);
+    const [notice, setNotice] = useState("");
     const [error, setError] = useState("");
 
     const fetchSchedule = useCallback(async () => {
@@ -112,6 +115,7 @@ export default function DoctorSchedulePage() {
     }, [fetchSchedule]);
 
     const agendaAppointments = useMemo<AppointmentRowData[]>(() => {
+        if (view === "week") return weeklyAppointments;
         if (!schedule) return [];
 
         return schedule.appointments.map((appointment) => ({
@@ -126,7 +130,50 @@ export default function DoctorSchedulePage() {
             },
             procedure: appointment.procedure,
         }));
-    }, [schedule]);
+    }, [view, weeklyAppointments, schedule]);
+
+    const isToday = formatDate(selectedDate) === formatDate(new Date());
+
+    const computedStats = useMemo(() => {
+        if (view === "day" && schedule) {
+            return {
+                total: schedule.stats.total,
+                waiting: schedule.stats.waiting,
+                completed: schedule.stats.completed,
+                nextPatient: schedule.nextPatient,
+            };
+        }
+
+        const now = new Date();
+        const nextAppt = weeklyAppointments
+            .filter(
+                (a) =>
+                    new Date(a.appointmentDate) >= now &&
+                    !["Completed", "Cancelled"].includes(a.status),
+            )
+            .sort(
+                (a, b) =>
+                    new Date(a.appointmentDate).getTime() -
+                    new Date(b.appointmentDate).getTime(),
+            )[0];
+
+        return {
+            total: weeklyAppointments.length,
+            waiting: weeklyAppointments.filter(
+                (a) => a.status === "CheckedIn",
+            ).length,
+            completed: weeklyAppointments.filter(
+                (a) => a.status === "Completed",
+            ).length,
+            nextPatient: nextAppt
+                ? {
+                      appointmentId: nextAppt.id,
+                      appointmentDate: nextAppt.appointmentDate,
+                      patientName: nextAppt.patient.name,
+                  }
+                : null,
+        };
+    }, [view, schedule, weeklyAppointments]);
 
     const waitingAppointments = useMemo<AppointmentRowData[]>(() => {
         if (!schedule) return [];
@@ -151,19 +198,66 @@ export default function DoctorSchedulePage() {
         return agendaAppointments;
     }, [view, weeklyAppointments, agendaAppointments]);
 
-    const handleStartConsultation = (
+    const handleStartConsultation = async (
         appointment: AppointmentRowData,
     ) => {
-        if (!appointment.patient.id) return;
+        try {
+            setBusyId(appointment.id);
+            setError("");
+            setNotice("");
+            await updateDoctorAppointmentStatus(appointment.id, "InProgress");
+            if (appointment.patient.id) {
+                router.push(`/doctor/patients/${appointment.patient.id}`);
+                return;
+            }
+            setNotice("Consultation started for guest patient.");
+            await fetchSchedule();
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to start consultation.",
+            );
+        } finally {
+            setBusyId(null);
+        }
+    };
 
-        router.push(
-            `/doctor/patients/${appointment.patient.id}`,
-        );
+    const handleMarkCompleted = async (appointment: AppointmentRowData) => {
+        try {
+            setBusyId(appointment.id);
+            setError("");
+            setNotice("");
+            const res = await updateDoctorAppointmentStatus(
+                appointment.id,
+                "Completed",
+            );
+            setNotice(res.message || "Appointment marked as completed.");
+            await fetchSchedule();
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to mark appointment completed.",
+            );
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const handleBookFollowUp = async (payload: {
+        sourceAppointmentId: string;
+        appointmentDate: string;
+        reason?: string;
+    }) => {
+        const res = await bookDoctorFollowUp(payload);
+        setNotice(res.message || "Follow-up appointment booked.");
+        await fetchSchedule();
     };
 
     return (
         <div className="space-y-6">
-            <ScheduleHeader />
+            <ScheduleHeader selectedDate={selectedDate} view={view} />
 
             {error && (
                 <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -175,6 +269,22 @@ export default function DoctorSchedulePage() {
                     >
                         <RefreshCw size={15} />
                         Retry
+                    </button>
+                </div>
+            )}
+
+            {notice && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                    <div className="flex items-center gap-2">
+                        <CheckCircle2 size={16} />
+                        <p>{notice}</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setNotice("")}
+                        className="font-semibold"
+                    >
+                        Dismiss
                     </button>
                 </div>
             )}
@@ -191,10 +301,12 @@ export default function DoctorSchedulePage() {
             ) : schedule ? (
                 <>
                     <ScheduleStats
-                        total={schedule.stats.total}
-                        waiting={schedule.stats.waiting}
-                        completed={schedule.stats.completed}
-                        nextPatient={schedule.nextPatient}
+                        total={computedStats.total}
+                        waiting={computedStats.waiting}
+                        completed={computedStats.completed}
+                        nextPatient={computedStats.nextPatient}
+                        view={view}
+                        isToday={isToday}
                     />
 
                     <section className="space-y-5 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
@@ -226,8 +338,10 @@ export default function DoctorSchedulePage() {
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <h3 className="font-semibold text-[#0F2942]">
                                     {view === "week"
-                                        ? "Selected Day Agenda"
-                                        : "Today's Agenda"}
+                                        ? "Selected Week Agenda (7 Days)"
+                                        : isToday
+                                          ? "Today's Agenda"
+                                          : "Selected Date Agenda"}
                                 </h3>
 
                                 <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">
@@ -237,12 +351,26 @@ export default function DoctorSchedulePage() {
 
                             <AppointmentAgenda
                                 appointments={agendaAppointments}
-                                onStartConsultation={handleStartConsultation}
+                                busyId={busyId}
+                                onStartConsultation={(apt) =>
+                                    void handleStartConsultation(apt)
+                                }
+                                onMarkCompleted={(apt) =>
+                                    void handleMarkCompleted(apt)
+                                }
+                                onBookFollowUp={(apt) => setFollowUpTarget(apt)}
                             />
                         </div>
                     </section>
 
                     <WaitingQueue appointments={waitingAppointments} />
+
+                    <FollowUpModal
+                        key={followUpTarget?.id ?? "followup-closed"}
+                        appointment={followUpTarget}
+                        onClose={() => setFollowUpTarget(null)}
+                        onSubmit={handleBookFollowUp}
+                    />
                 </>
             ) : (
                 !error && (
