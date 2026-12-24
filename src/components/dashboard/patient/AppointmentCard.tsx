@@ -1,87 +1,202 @@
+import {
+    CalendarDays,
+    Clock,
+    FileText,
+    MapPin,
+    QrCode,
+    UserRound,
+} from "lucide-react";
+import type { PatientAppointment } from "@/services/patientAppointments";
 
-import { CalendarDays, Clock, MapPin, UserRound } from "lucide-react";
-import { StatusBadge, OutlineButton } from "./PatientUI";
+interface AppointmentCardProps {
+    appointment: PatientAppointment;
+    variant: "upcoming" | "past" | "canceled";
+    onShowQr?: (appointment: PatientAppointment) => void;
+    onReschedule?: (appointment: PatientAppointment) => void;
+    onCancel?: (appointment: PatientAppointment) => void;
+    onViewSummary?: (appointment: PatientAppointment) => void;
+}
 
-interface Appointment {
-    id: string;
-    doctor: string;
-    specialty?: string;
-    procedure: string;
-    date: string;
-    time: string;
-    duration?: string;
-    status: string;
+function getStatusClasses(status: string) {
+    switch (status) {
+        case "Confirmed":
+        case "Completed":
+            return "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200";
+        case "CheckedIn":
+        case "InProgress":
+            return "bg-sky-50 text-sky-700 ring-1 ring-sky-200";
+        case "Cancelled":
+            return "bg-rose-50 text-rose-700 ring-1 ring-rose-200";
+        default:
+            return "bg-amber-50 text-amber-700 ring-1 ring-amber-200";
+    }
 }
 
 export default function AppointmentCard({
     appointment,
-}: {
-    appointment: Appointment;
-}) {
+    variant,
+    onShowQr,
+    onReschedule,
+    onCancel,
+    onViewSummary,
+}: AppointmentCardProps) {
+    const shortId = `APT-${appointment.id.slice(0, 8).toUpperCase()}`;
+    const procedureTitle =
+        appointment.appointmentServices &&
+        appointment.appointmentServices.length > 0
+            ? appointment.appointmentServices
+                  .map((s) => s.serviceName)
+                  .join(", ")
+            : appointment.reason || "Dental Consultation";
+
+    const totalDuration =
+        appointment.appointmentServices &&
+        appointment.appointmentServices.length > 0
+            ? appointment.appointmentServices.reduce(
+                  (sum, s) => sum + s.durationMins,
+                  0
+              )
+            : null;
+
+    const dateLabel = new Date(
+        appointment.appointmentDate
+    ).toLocaleDateString("en-US", {
+        weekday: "short",
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        timeZone: "Asia/Dhaka",
+    });
+
+    const timeLabel = new Date(
+        appointment.appointmentDate
+    ).toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+        timeZone: "Asia/Dhaka",
+    });
+
+    const canModify =
+        variant === "upcoming" &&
+        ["Pending", "Confirmed"].includes(appointment.status);
+
     return (
-        <div className="rounded-xl border border-slate-200 p-4 sm:p-5">
+        <article className="rounded-2xl border border-border-clinical bg-white p-5 shadow-sm transition hover:border-teal/40">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <p className="text-xs font-semibold text-slate-400">
-                        {appointment.id}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-semibold text-navy-muted">
+                            {shortId}
+                        </span>
+                        {appointment.paymentOption && (
+                            <span className="rounded-full bg-ice px-2.5 py-0.5 text-[11px] font-medium text-navy-muted">
+                                {appointment.paymentOption === "Deposit"
+                                    ? `Deposit · ${appointment.paymentStatus ?? "Pending"}`
+                                    : `Pay at Clinic · ${appointment.paymentStatus ?? "Pending"}`}
+                            </span>
+                        )}
+                    </div>
 
-                    <h3 className="mt-1 font-bold text-[#0F2942]">
-                        {appointment.procedure}
+                    <h3 className="mt-1.5 text-base font-bold text-navy sm:text-lg">
+                        {procedureTitle}
                     </h3>
+                </div>
 
-                    {appointment.specialty && (
-                        <p className="mt-1 text-sm text-slate-500">
-                            {appointment.specialty}
-                        </p>
+                <span
+                    className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${getStatusClasses(
+                        appointment.status
+                    )}`}
+                >
+                    {appointment.status}
+                </span>
+            </div>
+
+            <div className="mt-4 grid gap-3 border-t border-border-clinical/70 pt-4 text-sm text-navy-muted sm:grid-cols-2 lg:grid-cols-4">
+                <div className="flex items-center gap-2">
+                    <CalendarDays className="size-4 shrink-0 text-teal" />
+                    <span className="font-medium text-navy">{dateLabel}</span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <Clock className="size-4 shrink-0 text-teal" />
+                    <span className="font-medium text-navy tabular-nums">
+                        {timeLabel}
+                        {totalDuration ? ` · ${totalDuration}m` : ""}
+                    </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <UserRound className="size-4 shrink-0 text-teal" />
+                    <div className="min-w-0">
+                        <span className="block truncate font-medium text-navy">
+                            {appointment.dentist.name}
+                        </span>
+                        {appointment.dentist.specialty && (
+                            <span className="block text-xs text-navy-muted">
+                                {appointment.dentist.specialty}
+                            </span>
+                        )}
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <MapPin className="size-4 shrink-0 text-teal" />
+                    <span className="truncate">
+                        {appointment.branch?.name ?? "Serene Dental Care"}
+                        {appointment.chair
+                            ? ` · ${appointment.chair.name}`
+                            : ""}
+                    </span>
+                </div>
+            </div>
+
+            {/* Card Actions */}
+            {(variant === "upcoming" || variant === "past") && (
+                <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-border-clinical/70 pt-4">
+                    {variant === "upcoming" && onShowQr && (
+                        <button
+                            type="button"
+                            onClick={() => onShowQr(appointment)}
+                            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-mint px-3.5 text-xs font-semibold text-teal transition hover:bg-teal hover:text-white"
+                        >
+                            <QrCode className="size-4" />
+                            <span>Check-In QR</span>
+                        </button>
+                    )}
+
+                    {canModify && onReschedule && (
+                        <button
+                            type="button"
+                            onClick={() => onReschedule(appointment)}
+                            className="inline-flex h-10 items-center rounded-xl border border-border-clinical bg-white px-4 text-xs font-semibold text-navy transition hover:border-teal hover:text-teal"
+                        >
+                            Reschedule
+                        </button>
+                    )}
+
+                    {canModify && onCancel && (
+                        <button
+                            type="button"
+                            onClick={() => onCancel(appointment)}
+                            className="inline-flex h-10 items-center rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                        >
+                            Cancel
+                        </button>
+                    )}
+
+                    {variant === "past" && onViewSummary && (
+                        <button
+                            type="button"
+                            onClick={() => onViewSummary(appointment)}
+                            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border-clinical bg-ice px-4 text-xs font-semibold text-navy transition hover:border-teal hover:text-teal"
+                        >
+                            <FileText className="size-4 text-teal" />
+                            <span>View Visit Summary</span>
+                        </button>
                     )}
                 </div>
-
-                <StatusBadge status={appointment.status} />
-            </div>
-
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div className="flex items-center gap-2 text-sm text-slate-600">
-                    <CalendarDays size={16} className="text-teal-600" />
-                    {appointment.date}
-                </div>
-
-                <div className="flex items-center gap-2 text-sm text-slate-600">
-                    <Clock size={16} className="text-teal-600" />
-                    {appointment.time}
-                    {appointment.duration && ` · ${appointment.duration}`}
-                </div>
-
-                <div className="flex items-center gap-2 text-sm text-slate-600">
-                    <UserRound size={16} className="text-teal-600" />
-                    {appointment.doctor}
-                </div>
-
-                <div className="flex items-center gap-2 text-sm text-slate-600">
-                    <MapPin size={16} className="text-teal-600" />
-                    Serene Dental Care
-                </div>
-            </div>
-
-            <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                {appointment.status !== "Completed" &&
-                    appointment.status !== "Cancelled" && (
-                        <>
-                            <OutlineButton>Reschedule</OutlineButton>
-
-                            <button
-                                type="button"
-                                className="rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
-                            >
-                                Cancel
-                            </button>
-                        </>
-                    )}
-
-                {appointment.status === "Completed" && (
-                    <OutlineButton>View Visit Summary</OutlineButton>
-                )}
-            </div>
-        </div>
+            )}
+        </article>
     );
 }
