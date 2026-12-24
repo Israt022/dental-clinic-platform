@@ -76,8 +76,8 @@ export function BookingWizardSummary({
                     <h2 className="text-lg font-bold text-navy">
                         Appointment Summary
                     </h2>
-                    <span className="rounded-full bg-ice px-3 py-1 text-xs font-semibold text-teal">
-                        Demo Preview
+                    <span className="rounded-full bg-mint px-3 py-1 text-xs font-semibold text-teal">
+                        Live Availability
                     </span>
                 </div>
 
@@ -204,8 +204,9 @@ export function BookingWizardSummary({
                 )}
 
                 <div className="rounded-lg bg-ice p-3 text-xs leading-5 text-navy-muted">
-                    Demo preview only. No real appointment lock, SMS OTP, or payment
-                    transaction occurs.
+                    {paymentOption === "pay-at-clinic"
+                        ? "Pay at Clinic confirms your booking request with payment settled at reception."
+                        : "Pay Deposit creates a temporary slot lock; online payment gateway integration is pending."}
                 </div>
             </div>
         </aside>

@@ -11,6 +11,8 @@ import {
     getBookingAvailability,
     createPatientBooking,
     createGuestBooking,
+    initSslCommerzPayment,
+    getSslCommerzPaymentStatus,
     getBookingAccessToken,
     type BookingBranch,
     type BookingService,
@@ -149,6 +151,77 @@ export function useBookingWizard() {
     );
 
     // Load active branches and services.
+    useEffect(() => {
+        let cancelled = false;
+
+        async function checkPaymentCallback() {
+            const paymentState = searchParams.get("payment");
+            const appointmentId = searchParams.get("appointmentId");
+            const tranId = searchParams.get("tranId");
+
+            if (!paymentState) return;
+
+            if (paymentState === "success" && appointmentId && tranId) {
+                setIsSubmitting(true);
+                setBookingError("");
+
+                try {
+                    const verified = await getSslCommerzPaymentStatus(
+                        appointmentId,
+                        tranId
+                    );
+
+                    if (cancelled) return;
+
+                    if (verified.payment.status === "Paid") {
+                        setBookingResult(verified);
+                    } else {
+                        setBookingError(
+                            "Payment could not be verified. Your appointment was not confirmed."
+                        );
+                    }
+                } catch (err) {
+                    if (!cancelled) {
+                        setBookingError(
+                            err instanceof Error
+                                ? err.message
+                                : "Unable to verify payment status."
+                        );
+                    }
+                } finally {
+                    if (!cancelled) setIsSubmitting(false);
+                }
+                return;
+            }
+
+            if (paymentState === "expired") {
+                setBookingError(
+                    "Your temporary slot lock expired before payment completed. Please choose a slot again."
+                );
+                return;
+            }
+
+            if (paymentState === "cancelled") {
+                setBookingError(
+                    "Deposit payment was cancelled and the temporary slot lock was released."
+                );
+                return;
+            }
+
+            if (paymentState === "failed") {
+                setBookingError(
+                    "Deposit payment failed and the temporary slot lock was released. Please try again or select Pay at Clinic."
+                );
+            }
+        }
+
+        void checkPaymentCallback();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [searchParams]);
+
     useEffect(() => {
         let cancelled = false;
 
@@ -656,30 +729,45 @@ export function useBookingWizard() {
                 throw new Error("Please log in to your patient account before booking.");
             }
 
-            const timeMatch = draft.selectedSlotTime.match(
-                /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i
-            );
+            let appointmentDate: string;
 
-            if (!timeMatch) {
-                throw new Error("Invalid appointment time.");
+            const rawSlot = draft.selectedSlotTime.trim();
+            const isoCandidate = new Date(rawSlot);
+
+            if (
+                rawSlot.includes("T") &&
+                !Number.isNaN(isoCandidate.getTime()) &&
+                (rawSlot.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(rawSlot))
+            ) {
+                appointmentDate = isoCandidate.toISOString();
+            } else {
+                const timeMatch = rawSlot.match(
+                    /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i
+                );
+
+                if (!timeMatch) {
+                    throw new Error("Invalid appointment time.");
+                }
+
+                let hours = Number(timeMatch[1]);
+                const minutes = Number(timeMatch[2]);
+                const meridiem = timeMatch[3]?.toUpperCase();
+
+                if (meridiem === "PM" && hours !== 12) hours += 12;
+                if (meridiem === "AM" && hours === 12) hours = 0;
+
+                const hh = String(hours).padStart(2, "0");
+                const mm = String(minutes).padStart(2, "0");
+                appointmentDate = new Date(
+                    `${draft.selectedDate}T${hh}:${mm}:00+06:00`
+                ).toISOString();
             }
 
-            let hours = Number(timeMatch[1]);
-            const minutes = Number(timeMatch[2]);
-            const meridiem = timeMatch[3]?.toUpperCase();
-
-            if (meridiem === "PM" && hours !== 12) hours += 12;
-            if (meridiem === "AM" && hours === 12) hours = 0;
-
-            const [year, month, day] = draft.selectedDate.split("-").map(Number);
-
-            const appointmentDate = new Date(
-                year,
-                month - 1,
-                day,
-                hours,
-                minutes
-            ).toISOString();
+            if (draft.paymentOption === "deposit" && totalDeposit <= 0) {
+                throw new Error(
+                    "The selected treatment(s) do not require a deposit. Please select Pay at Clinic."
+                );
+            }
 
             const payload = {
                 branchId: draft.branchId,
@@ -691,8 +779,8 @@ export function useBookingWizard() {
                 hasMedicalAlert: draft.hasMedicalAlert,
                 paymentOption:
                     draft.paymentOption === "deposit"
-                        ? "Deposit" as const
-                        : "PayAtClinic" as const,
+                        ? ("Deposit" as const)
+                        : ("PayAtClinic" as const),
             };
 
             const result =
@@ -704,6 +792,14 @@ export function useBookingWizard() {
                         guestPhone: draft.patientPhone.trim(),
                         guestEmail: draft.patientEmail.trim() || undefined,
                     });
+
+            if (draft.paymentOption === "deposit") {
+                const sslSession = await initSslCommerzPayment(
+                    result.appointment.id
+                );
+                window.location.href = sslSession.gatewayPageUrl;
+                return;
+            }
 
             setBookingResult(result);
         } catch (error) {
@@ -717,7 +813,7 @@ export function useBookingWizard() {
         } finally {
             setIsSubmitting(false);
         }
-    }, [isSubmitting, draft, selectedServiceIds, validatePatientFields, bookingMode,]);
+    }, [isSubmitting, draft, selectedServiceIds, validatePatientFields, bookingMode, totalDeposit]);
 
     const handleChangePaymentOption = useCallback(
         (paymentOption: BookingDraft["paymentOption"]) => {

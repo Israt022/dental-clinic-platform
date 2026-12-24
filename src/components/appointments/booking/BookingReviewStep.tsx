@@ -125,14 +125,15 @@ export function BookingReviewStep({
 
                 <p className="mt-1 text-xs text-navy-muted">
                     {paymentOption === "deposit"
-                        ? "Deposit payment will be handled during the payment integration phase."
-                        : "Payment will be made at the clinic."}
+                        ? "Online deposit checkout (SSLCommerz) will be enabled in the payment phase."
+                        : "Payment will be collected at the clinic reception desk."}
                 </p>
             </div>
 
             <p className="rounded-lg bg-ice p-3 text-xs leading-5 text-navy-muted">
-                This is currently a demo booking preview. No appointment is confirmed,
-                no slot is locked, and no payment is processed.
+                {paymentOption === "pay-at-clinic"
+                    ? "Clicking Confirm Booking will reserve your selected dentist and chair slot with Pay at Clinic."
+                    : "Pay Deposit reserves a temporary slot lock; online gateway verification is pending SSLCommerz integration."}
             </p>
         </section>
     );

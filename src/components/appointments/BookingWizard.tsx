@@ -6,6 +6,7 @@ import { StepProgress } from "@/components/appointments/StepProgress";
 import { BookingStepContent } from "@/components/appointments/booking/BookingStepContent";
 import { BookingNavigation } from "@/components/appointments/booking/BookingNavigation";
 import { BookingWizardSummary } from "@/components/appointments/booking/BookingWizardSummary";
+import { BookingConfirmationScreen } from "@/components/appointments/booking/BookingConfirmationScreen";
 
 import { useBookingWizard } from "@/hooks/useBookingWizard";
 
@@ -56,9 +57,23 @@ export function BookingWizard() {
     handleBookingModeChange,
     isAuthenticated,
     handlePatientLogin,
+    isSubmitting,
+    bookingResult,
+    bookingError,
+    handleSubmitBooking,
   } = useBookingWizard();
 
-
+  if (bookingResult) {
+    return (
+      <BookingConfirmationScreen
+        result={bookingResult}
+        bookingMode={bookingMode}
+        totalDurationMins={totalDurationMins}
+        bufferMins={totalBufferMins}
+        onBookAnother={() => window.location.reload()}
+      />
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -118,10 +133,21 @@ export function BookingWizard() {
             </motion.div>
           </AnimatePresence>
 
+          {bookingError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+            >
+              {bookingError}
+            </div>
+          )}
+
           <BookingNavigation
             currentStep={currentStep}
             onPrevious={handlePreviousStep}
             onNext={handleNextStep}
+            onConfirm={handleSubmitBooking}
+            isLoading={isSubmitting}
             nextDisabled={
               (currentStep === 1 &&
                 (isLoadingBranches ||

@@ -268,3 +268,42 @@ export async function createGuestBooking(
     const result = await parseResponse<PatientBookingResult>(response);
     return result.data;
 }
+
+export interface SslCommerzInitResult {
+    gatewayPageUrl: string;
+    tranId: string;
+    amount: number;
+    currency: string;
+}
+
+export async function initSslCommerzPayment(
+    appointmentId: string
+): Promise<SslCommerzInitResult> {
+    const response = await fetch(`${API_URL}/payments/sslcommerz/init`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ appointmentId }),
+    });
+
+    const result = await parseResponse<SslCommerzInitResult>(response);
+    return result.data;
+}
+
+export async function getSslCommerzPaymentStatus(
+    appointmentId: string,
+    tranId: string
+): Promise<PatientBookingResult> {
+    const query = new URLSearchParams({ tranId });
+    const response = await fetch(
+        `${API_URL}/payments/sslcommerz/status/${encodeURIComponent(appointmentId)}?${query.toString()}`,
+        {
+            method: "GET",
+            cache: "no-store",
+        }
+    );
+
+    const result = await parseResponse<PatientBookingResult>(response);
+    return result.data;
+}
