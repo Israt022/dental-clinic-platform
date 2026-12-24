@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import {
@@ -22,6 +22,9 @@ export default function LoginPage() {
     const [method, setMethod] = useState<LoginMethod>("email");
     const [showPassword, setShowPassword] = useState(false);
     const router = useRouter();
+    const searchParams = useSearchParams();
+
+    const redirectTo = searchParams.get("redirect") || "/";
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
@@ -84,7 +87,7 @@ export default function LoginPage() {
 
                 window.dispatchEvent(new Event("patient-auth-changed"));
 
-                router.replace("/");
+                router.replace(redirectTo);
                 router.refresh();
                 return;
             }
@@ -99,7 +102,7 @@ export default function LoginPage() {
 
             if (error) throw error;
 
-            router.replace("/");
+            router.replace(redirectTo);
             router.refresh();
 
         } catch (err) {

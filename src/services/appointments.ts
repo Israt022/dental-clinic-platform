@@ -1,3 +1,4 @@
+
 import { supabase } from "@/lib/supabase";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -8,6 +9,7 @@ export interface BookingDoctor {
     avatar: string | null;
     email: string | null;
     phone: string | null;
+    specialty: string | null;
 }
 
 export interface BookingBranch {
@@ -72,31 +74,52 @@ interface ApiResponse<T> {
     data: T;
 }
 
-export interface GuestAppointmentPayload {
-    name: string;
-    email: string;
-    phone: string;
+export type BookingPaymentOption = "Deposit" | "PayAtClinic";
+
+export interface BookingPayload {
+    branchId: string;
     dentistId: string;
+    serviceIds: string[];
     appointmentDate: string;
     reason: string;
+    painScale: number;
+    hasMedicalAlert: boolean;
+    medicalAlertDetails?: string;
+    paymentOption: BookingPaymentOption;
 }
 
-export interface PatientAppointmentPayload {
-    dentistId: string;
-    appointmentDate: string;
-    reason: string;
+export interface GuestBookingPayload extends BookingPayload {
+    guestName: string;
+    guestPhone: string;
+    guestEmail?: string;
 }
 
-async function getAccessToken() {
-    const {
-        data: { session },
-    } = await supabase.auth.getSession();
-
-    if (!session?.access_token) {
-        throw new Error("Authentication required. Please login again.");
-    }
-
-    return session.access_token;
+export interface PatientBookingResult {
+    appointment: {
+        id: string;
+        appointmentDate: string;
+        status: string;
+        branch: {
+            id: string;
+            name: string;
+        };
+        dentist: {
+            id: string;
+            name: string;
+        };
+        chair: {
+            id: string;
+            name: string;
+            code: string;
+        } | null;
+        appointmentServices: unknown[];
+    };
+    payment: {
+        required: boolean;
+        status: string;
+        lockExpiresAt: string | null;
+        message: string;
+    };
 }
 
 async function parseResponse<T>(
@@ -111,6 +134,22 @@ async function parseResponse<T>(
     return result;
 }
 
+export async function getBookingAccessToken(): Promise<string | null> {
+    const {
+        data: { session },
+    } = await supabase.auth.getSession();
+
+    if (session?.access_token) {
+        return session.access_token;
+    }
+
+    if (typeof window !== "undefined") {
+        return localStorage.getItem("phoneOtpAccessToken");
+    }
+
+    return null;
+}
+
 // Fetch active branches
 export async function getBookingBranches(): Promise<BookingBranch[]> {
     const response = await fetch(`${API_URL}/appointments/branches`, {
@@ -122,27 +161,36 @@ export async function getBookingBranches(): Promise<BookingBranch[]> {
     return result.data;
 }
 
-// Fetch active dentists, optionally filtered by branch
+// Fetch active dentists
 export async function getBookingDoctors(
-    branchId?: string
+    branchId?: string,
+    serviceIds: string[] = []
 ): Promise<BookingDoctor[]> {
-    const query = branchId
-        ? `?branchId=${encodeURIComponent(branchId)}`
-        : "";
+    const params = new URLSearchParams();
+
+    if (branchId) {
+        params.set("branchId", branchId);
+    }
+
+    if (serviceIds.length) {
+        params.set("serviceIds", serviceIds.join(","));
+    }
+
+    const query = params.toString();
 
     const response = await fetch(
-        `${API_URL}/appointments/doctors${query}`,
-        {
-            method: "GET",
-            cache: "no-store",
-        }
+        `${API_URL}/appointments/doctors${query ? `?${query}` : ""}`
     );
 
-    const result = await parseResponse<BookingDoctor[]>(response);
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to load dentists.");
+    }
+
     return result.data;
 }
-
-// Fetch active dental services
+// Fetch active services
 export async function getBookingServices(): Promise<BookingService[]> {
     const response = await fetch(`${API_URL}/appointments/services`, {
         method: "GET",
@@ -153,7 +201,7 @@ export async function getBookingServices(): Promise<BookingService[]> {
     return result.data;
 }
 
-// Fetch live available slots
+// Fetch available slots
 export async function getBookingAvailability(params: {
     branchId: string;
     dentistId: string;
@@ -179,28 +227,17 @@ export async function getBookingAvailability(params: {
     return result.data;
 }
 
-// Create guest appointment
-export async function createGuestAppointment(
-    payload: GuestAppointmentPayload
-) {
-    const response = await fetch(`${API_URL}/appointments/guest`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-    });
+// Authenticated patient booking
+export async function createPatientBooking(
+    payload: BookingPayload
+): Promise<PatientBookingResult> {
+    const accessToken = await getBookingAccessToken();
 
-    return parseResponse(response);
-}
+    if (!accessToken) {
+        throw new Error("Please login to continue.");
+    }
 
-// Create logged-in patient appointment
-export async function createPatientAppointment(
-    payload: PatientAppointmentPayload
-) {
-    const accessToken = await getAccessToken();
-
-    const response = await fetch(`${API_URL}/appointments`, {
+    const response = await fetch(`${API_URL}/appointments/booking`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -209,5 +246,25 @@ export async function createPatientAppointment(
         body: JSON.stringify(payload),
     });
 
-    return parseResponse(response);
+    const result = await parseResponse<PatientBookingResult>(response);
+    return result.data;
+}
+
+// Guest booking (no OTP)
+export async function createGuestBooking(
+    payload: GuestBookingPayload
+): Promise<PatientBookingResult> {
+    const response = await fetch(
+        `${API_URL}/appointments/booking/guest`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(payload),
+        }
+    );
+
+    const result = await parseResponse<PatientBookingResult>(response);
+    return result.data;
 }

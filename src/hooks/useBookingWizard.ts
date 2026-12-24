@@ -9,10 +9,14 @@ import {
     getBookingServices,
     getBookingDoctors,
     getBookingAvailability,
+    createPatientBooking,
+    createGuestBooking,
+    getBookingAccessToken,
     type BookingBranch,
     type BookingService,
     type BookingDoctor,
     type BookingAvailability,
+    type PatientBookingResult,
 } from "@/services/appointments";
 
 import type { BookingDraft } from "@/types/clinic";
@@ -92,6 +96,12 @@ export function useBookingWizard() {
     const [isLoadingAvailability, setIsLoadingAvailability] = useState(false);
 
     const [dataError, setDataError] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [bookingResult, setBookingResult] =
+        useState<PatientBookingResult | null>(null);
+    const [bookingError, setBookingError] = useState("");
+    const [bookingMode, setBookingMode] = useState<"patient" | "guest">("guest");
+    const [isAuthenticated, setIsAuthenticated] = useState(false);
 
     const availableDates = useMemo(
         () =>
@@ -190,6 +200,11 @@ export function useBookingWizard() {
             cancelled = true;
         };
     }, []);
+    const selectedServiceIds = useMemo(
+        () => selectedServices.map((service) => service.id),
+        [selectedServices]
+    );
+    const serviceIdsKey = selectedServiceIds.join(",");
 
     // Load dentists assigned to the selected branch.
     useEffect(() => {
@@ -208,7 +223,7 @@ export function useBookingWizard() {
             setIsLoadingDoctors(true);
 
             try {
-                const result = await getBookingDoctors(draft.branchId);
+                const result = await getBookingDoctors(draft.branchId, selectedServiceIds);
 
                 if (cancelled) return;
 
@@ -245,14 +260,37 @@ export function useBookingWizard() {
         return () => {
             cancelled = true;
         };
-    }, [draft.branchId]);
+    }, [draft.branchId, serviceIdsKey]);
 
-    const selectedServiceIds = useMemo(
-        () => selectedServices.map((service) => service.id),
-        [selectedServices]
-    );
+    useEffect(() => {
+        let cancelled = false;
 
-    const serviceIdsKey = selectedServiceIds.join(",");
+        async function checkAuthentication() {
+            try {
+                const token = await getBookingAccessToken();
+
+                if (!cancelled) {
+                    setIsAuthenticated(Boolean(token));
+
+                    if (token) {
+                        setBookingMode("patient");
+                    }
+                }
+            } catch (error) {
+                console.error("BOOKING AUTH CHECK ERROR:", error);
+            }
+        }
+
+        checkAuthentication();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+
+
+    // const serviceIdsKey = selectedServiceIds.join(",");
 
     // Check availability for each date in the weekly calendar.
     useEffect(() => {
@@ -477,23 +515,40 @@ export function useBookingWizard() {
         []
     );
 
+    const handlePatientLogin = useCallback(() => {
+        window.location.href = "/login?redirect=/book";
+    }, []);
+
+    const handleBookingModeChange = useCallback(
+        (mode: "patient" | "guest") => {
+            setBookingMode(mode);
+
+            if (mode === "patient") {
+                handlePatientLogin();
+            }
+        },
+        [handlePatientLogin]
+    );
+
     const validatePatientFields = useCallback(() => {
         const errors: PatientValidationErrors = {};
 
-        if (!draft.patientName.trim()) {
-            errors.patientName = "Please enter a patient name.";
+        if (bookingMode === "guest") {
+            if (!draft.patientName.trim()) {
+                errors.patientName = "Please enter a patient name.";
+            }
+
+            if (
+                !draft.patientPhone.trim() ||
+                draft.patientPhone.trim().length < 7
+            ) {
+                errors.patientPhone = "Please enter a valid phone number.";
+            }
         }
 
         if (
-            !draft.patientPhone.trim() ||
-            draft.patientPhone.trim().length < 7
-        ) {
-            errors.patientPhone = "Please enter a valid phone number.";
-        }
-
-        if (
-            !draft.patientEmail.trim() ||
-            !draft.patientEmail.includes("@")
+            draft.patientEmail.trim() &&
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.patientEmail.trim())
         ) {
             errors.patientEmail = "Please enter a valid email address.";
         }
@@ -505,7 +560,7 @@ export function useBookingWizard() {
         setPatientErrors(errors);
 
         return Object.keys(errors).length === 0;
-    }, [draft]);
+    }, [draft, bookingMode]);
 
     const handleNextStep = useCallback(() => {
         setStepError("");
@@ -569,6 +624,101 @@ export function useBookingWizard() {
         setCurrentStep(step);
     }, []);
 
+    const handleSubmitBooking = useCallback(async () => {
+        if (isSubmitting) return;
+
+        setBookingError("");
+        setBookingResult(null);
+
+        if (
+            !draft.branchId ||
+            !draft.doctorId ||
+            !draft.selectedDate ||
+            !draft.selectedSlotTime ||
+            selectedServiceIds.length === 0
+        ) {
+            setBookingError("Please complete your appointment selection.");
+            setCurrentStep(2);
+            return;
+        }
+
+        if (!validatePatientFields()) {
+            setCurrentStep(3);
+            return;
+        }
+
+        setIsSubmitting(true);
+
+        try {
+            const accessToken = await getBookingAccessToken();
+
+            if (bookingMode === "patient" && !accessToken) {
+                throw new Error("Please log in to your patient account before booking.");
+            }
+
+            const timeMatch = draft.selectedSlotTime.match(
+                /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i
+            );
+
+            if (!timeMatch) {
+                throw new Error("Invalid appointment time.");
+            }
+
+            let hours = Number(timeMatch[1]);
+            const minutes = Number(timeMatch[2]);
+            const meridiem = timeMatch[3]?.toUpperCase();
+
+            if (meridiem === "PM" && hours !== 12) hours += 12;
+            if (meridiem === "AM" && hours === 12) hours = 0;
+
+            const [year, month, day] = draft.selectedDate.split("-").map(Number);
+
+            const appointmentDate = new Date(
+                year,
+                month - 1,
+                day,
+                hours,
+                minutes
+            ).toISOString();
+
+            const payload = {
+                branchId: draft.branchId,
+                dentistId: draft.doctorId,
+                serviceIds: selectedServiceIds,
+                appointmentDate,
+                reason: draft.chiefComplaint.trim(),
+                painScale: draft.painScale,
+                hasMedicalAlert: draft.hasMedicalAlert,
+                paymentOption:
+                    draft.paymentOption === "deposit"
+                        ? "Deposit" as const
+                        : "PayAtClinic" as const,
+            };
+
+            const result =
+                bookingMode === "patient"
+                    ? await createPatientBooking(payload)
+                    : await createGuestBooking({
+                        ...payload,
+                        guestName: draft.patientName.trim(),
+                        guestPhone: draft.patientPhone.trim(),
+                        guestEmail: draft.patientEmail.trim() || undefined,
+                    });
+
+            setBookingResult(result);
+        } catch (error) {
+            console.error("BOOKING SUBMISSION ERROR:", error);
+
+            setBookingError(
+                error instanceof Error
+                    ? error.message
+                    : "Unable to create appointment."
+            );
+        } finally {
+            setIsSubmitting(false);
+        }
+    }, [isSubmitting, draft, selectedServiceIds, validatePatientFields, bookingMode,]);
+
     const handleChangePaymentOption = useCallback(
         (paymentOption: BookingDraft["paymentOption"]) => {
             setDraft((previous) => ({
@@ -581,6 +731,10 @@ export function useBookingWizard() {
 
     return {
         draft,
+        bookingMode,
+        handleBookingModeChange,
+        isAuthenticated,
+        handlePatientLogin,
         currentStep,
         stepError,
         doctorFetchError,
@@ -609,6 +763,11 @@ export function useBookingWizard() {
         totalBufferMins,
         totalBasePrice,
         totalDeposit,
+
+        isSubmitting,
+        bookingResult,
+        bookingError,
+        handleSubmitBooking,
 
         handleToggleService,
         handleToggleGeneralExam,

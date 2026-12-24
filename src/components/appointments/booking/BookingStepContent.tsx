@@ -41,6 +41,10 @@ interface BookingStepContentProps {
     onSelectDate: (date: string) => void;
     onSelectSlot: (slot: string) => void;
     onChangePatientField: (field: string, value: string | number | boolean) => void;
+    bookingMode: "patient" | "guest";
+    onBookingModeChange: (mode: "patient" | "guest") => void;
+    isAuthenticated: boolean;
+    onPatientLogin: () => void;
 }
 
 export function BookingStepContent({
@@ -70,6 +74,10 @@ export function BookingStepContent({
     onSelectDate,
     onSelectSlot,
     onChangePatientField,
+    bookingMode,
+    onBookingModeChange,
+    isAuthenticated,
+    onPatientLogin,
 }: BookingStepContentProps) {
     if (currentStep === 1) {
         return (
@@ -123,6 +131,10 @@ export function BookingStepContent({
                 hasMedicalAlert={draft.hasMedicalAlert}
                 errors={patientErrors}
                 onChangeField={onChangePatientField}
+                bookingMode={bookingMode}
+                onBookingModeChange={onBookingModeChange}
+                isAuthenticated={isAuthenticated}
+                onPatientLogin={onPatientLogin}
             />
         );
     }

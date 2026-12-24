@@ -52,6 +52,10 @@ export function BookingWizard() {
     handlePreviousStep,
     handleStepSelect,
     handleChangePaymentOption,
+    bookingMode,
+    handleBookingModeChange,
+    isAuthenticated,
+    handlePatientLogin,
   } = useBookingWizard();
 
 
@@ -106,6 +110,10 @@ export function BookingWizard() {
                 onSelectDate={handleSelectDate}
                 onSelectSlot={handleSelectSlot}
                 onChangePatientField={handleChangePatientField}
+                bookingMode={bookingMode}
+                onBookingModeChange={handleBookingModeChange}
+                isAuthenticated={isAuthenticated}
+                onPatientLogin={handlePatientLogin}
               />
             </motion.div>
           </AnimatePresence>
