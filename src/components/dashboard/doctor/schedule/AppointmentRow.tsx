@@ -80,6 +80,8 @@ export default function AppointmentRow({
         appointment.status === "Confirmed" ||
         appointment.status === "Pending";
 
+    const canOpenChart = Boolean(appointment.patient.id);
+
     const canComplete =
         appointment.status === "InProgress" ||
         appointment.status === "CheckedIn" ||
@@ -122,7 +124,20 @@ export default function AppointmentRow({
                 >
                     {statusLabels[appointment.status]}
                 </span>
-
+                {canOpenChart && (
+                    <button
+                        type="button"
+                        onClick={() =>
+                            window.location.assign(
+                                `/doctor/patients/${appointment.patient.id}`,
+                            )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-700 transition hover:bg-teal-100"
+                    >
+                        Open Patient Chart
+                        <ArrowRight size={14} />
+                    </button>
+                )}
                 {canStart && (
                     <button
                         type="button"
