@@ -1,114 +1,262 @@
-import { FileText, Pill, CalendarDays, Download } from "lucide-react";
-import {
-    PageHeading,
-    Panel,
-    StatusBadge,
-} from "@/components/dashboard/patient/PatientUI";
-import PostOpChecklist from "@/components/dashboard/patient/PostOpChecklist";
+"use client";
 
-const prescriptions = [
-    {
-        id: "RX-2026-001",
-        doctor: "Dr. Sarah Ahmed",
-        date: "November 12, 2026",
-        diagnosis: "Post Dental Cleaning",
-        medicines: [
-            { name: "Chlorhexidine Mouthwash", dosage: "10ml", frequency: "Twice daily", duration: "7 days" },
-            { name: "Paracetamol", dosage: "500mg", frequency: "As needed", duration: "3 days" },
-        ],
-        status: "Active",
-    },
-    {
-        id: "RX-2026-002",
-        doctor: "Dr. James Wilson",
-        date: "September 18, 2026",
-        diagnosis: "Dental Sensitivity",
-        medicines: [
-            { name: "Fluoride Toothpaste", dosage: "Standard", frequency: "Twice daily", duration: "30 days" },
-        ],
-        status: "Completed",
-    },
-];
+import React, { useCallback, useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import { AlertCircle, ClipboardCheck, Pill, RefreshCw } from "lucide-react";
+import { PageHeading, Panel } from "@/components/dashboard/patient/PatientUI";
+import {
+  downloadPatientPrescriptionPdf,
+  getPatientPostOpCare,
+  getPatientPrescriptions,
+  togglePatientPostOpChecklistItem,
+  type PatientPostOpInstruction,
+  type PatientPrescription,
+} from "@/services/patientPrescriptions";
+import { PrescriptionCard } from "@/components/dashboard/patient/prescriptions/PrescriptionCard";
+import { PrescriptionDetailsModal } from "@/components/dashboard/patient/prescriptions/PrescriptionDetailsModal";
+import { PostOpInstructionCard } from "@/components/dashboard/patient/prescriptions/PostOpInstructionCard";
 
 export default function PatientPrescriptionsPage() {
-    return (
-        <div className="space-y-7">
-            <PageHeading
-                title="Prescriptions"
-                description="Review your prescribed medications and post-treatment instructions."
-            />
+  const [prescriptions, setPrescriptions] = useState<PatientPrescription[]>([]);
+  const [postOpList, setPostOpList] = useState<PatientPostOpInstruction[]>([]);
+  const [rxLoading, setRxLoading] = useState(true);
+  const [postOpLoading, setPostOpLoading] = useState(true);
+  const [rxError, setRxError] = useState<string | null>(null);
+  const [postOpError, setPostOpError] = useState<string | null>(null);
 
-            <div className="grid gap-4 sm:grid-cols-3">
-                <Panel className="p-5">
-                    <Pill className="mb-3 text-teal-600" size={22} />
-                    <p className="text-sm text-slate-500">Total Prescriptions</p>
-                    <h3 className="mt-1 text-2xl font-bold text-[#0F2942]">8</h3>
-                </Panel>
-                <Panel className="p-5">
-                    <CalendarDays className="mb-3 text-teal-600" size={22} />
-                    <p className="text-sm text-slate-500">Active Prescriptions</p>
-                    <h3 className="mt-1 text-2xl font-bold text-[#0F2942]">1</h3>
-                </Panel>
-                <Panel className="p-5">
-                    <FileText className="mb-3 text-teal-600" size={22} />
-                    <p className="text-sm text-slate-500">Post-op Instructions</p>
-                    <h3 className="mt-1 text-2xl font-bold text-[#0F2942]">3</h3>
-                </Panel>
-            </div>
+  const [selectedRx, setSelectedRx] = useState<PatientPrescription | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [updatingKey, setUpdatingKey] = useState<string | null>(null);
 
-            <div className="space-y-4">
-                {prescriptions.map((prescription) => (
-                    <Panel key={prescription.id} className="p-5 sm:p-6">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                                <p className="text-xs font-semibold text-slate-400">
-                                    {prescription.id}
-                                </p>
-                                <h2 className="mt-1 text-lg font-bold text-[#0F2942]">
-                                    {prescription.diagnosis}
-                                </h2>
-                                <p className="mt-1 text-sm text-slate-500">
-                                    {prescription.doctor} · {prescription.date}
-                                </p>
-                            </div>
-                            <StatusBadge status={prescription.status} />
-                        </div>
+  const loadPrescriptions = useCallback(async () => {
+    setRxLoading(true);
+    setRxError(null);
+    try {
+      const rxData = await getPatientPrescriptions();
+      setPrescriptions(rxData);
+    } catch (err) {
+      setRxError(
+        err instanceof Error ? err.message : "Failed to load prescriptions.",
+      );
+    } finally {
+      setRxLoading(false);
+    }
+  }, []);
 
-                        <div className="mt-5 space-y-3">
-                            {prescription.medicines.map((medicine) => (
-                                <div
-                                    key={medicine.name}
-                                    className="rounded-xl bg-slate-50 p-4"
-                                >
-                                    <h3 className="font-semibold text-[#0F2942]">
-                                        {medicine.name}
-                                    </h3>
-                                    <div className="mt-2 grid gap-2 text-sm text-slate-500 sm:grid-cols-3">
-                                        <p>Dosage: {medicine.dosage}</p>
-                                        <p>Frequency: {medicine.frequency}</p>
-                                        <p>Duration: {medicine.duration}</p>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
+  const loadPostOpCare = useCallback(async () => {
+    setPostOpLoading(true);
+    setPostOpError(null);
+    try {
+      const postOpData = await getPatientPostOpCare();
+      setPostOpList(postOpData);
+    } catch (err) {
+      setPostOpError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load post-op care instructions.",
+      );
+    } finally {
+      setPostOpLoading(false);
+    }
+  }, []);
 
-                        <button className="mt-4 flex items-center gap-2 text-sm font-semibold text-teal-700">
-                            <Download size={16} />
-                            Download Prescription
-                        </button>
-                    </Panel>
-                ))}
-            </div>
+  const loadAll = useCallback(async () => {
+    await Promise.all([loadPrescriptions(), loadPostOpCare()]);
+  }, [loadPrescriptions, loadPostOpCare]);
 
-            <Panel className="p-5 sm:p-6">
-                <h2 className="mb-2 text-lg font-bold text-[#0F2942]">
-                    Post-Treatment Care
-                </h2>
-                <p className="mb-5 text-sm text-slate-500">
-                    Follow these instructions after your dental procedure.
-                </p>
-                <PostOpChecklist />
-            </Panel>
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const handleDownloadPdf = async (id: string) => {
+    setDownloadingId(id);
+    try {
+      await downloadPatientPrescriptionPdf(id);
+      toast.success("Prescription PDF downloaded.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to download PDF.",
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const handleToggleTask = async (
+    instructionId: string,
+    stepIndex: number,
+    completed: boolean,
+  ) => {
+    const key = `${instructionId}:${stepIndex}`;
+    setUpdatingKey(key);
+    try {
+      const updated = await togglePatientPostOpChecklistItem(
+        instructionId,
+        stepIndex,
+        completed,
+      );
+      setPostOpList((prev) =>
+        prev.map((item) =>
+          item.id === instructionId
+            ? {
+                ...item,
+                completedSteps: updated.completedSteps,
+                completedCount: updated.completedCount,
+                totalTasks: updated.totalTasks,
+                progressPercent: updated.progressPercent,
+                tasks: item.tasks.map((t) =>
+                  t.index === stepIndex ? { ...t, completed } : t,
+                ),
+              }
+            : item,
+        ),
+      );
+      toast.success(
+        completed ? "Checklist task completed." : "Checklist task unmarked.",
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to update checklist.",
+      );
+    } finally {
+      setUpdatingKey(null);
+    }
+  };
+
+  return (
+    <div className="space-y-7">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageHeading
+          title="Prescriptions & Post-Op Care"
+          description="Download verified digital prescriptions and track your post-treatment care checklists."
+        />
+        <button
+          type="button"
+          onClick={() => void loadAll()}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Refresh
+        </button>
+      </div>
+
+      {/* S1: Prescriptions List */}
+      <Panel className="p-5 sm:p-6">
+        <div className="mb-4 flex items-center gap-2">
+          <Pill className="h-5 w-5 text-[#0D9488]" />
+          <h2 className="text-lg font-bold text-[#0F2942]">
+            Digital Prescriptions ({prescriptions.length})
+          </h2>
         </div>
-    );
+
+        {rxLoading ? (
+          <div className="space-y-3">
+            {[1, 2].map((i) => (
+              <div key={i} className="h-28 animate-pulse rounded-2xl bg-slate-100" />
+            ))}
+          </div>
+        ) : rxError ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{rxError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadPrescriptions()}
+              className="rounded-lg border border-rose-200 bg-white px-3 py-1 font-semibold text-rose-700 hover:bg-rose-100"
+            >
+              Retry
+            </button>
+          </div>
+        ) : prescriptions.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
+            <Pill className="mx-auto mb-2 h-7 w-7 text-slate-400" />
+            <p className="text-sm font-medium text-[#0F2942]">
+              No prescriptions issued yet
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Prescriptions issued by your dentist will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {prescriptions.map((rx) => (
+              <PrescriptionCard
+                key={rx.id}
+                prescription={rx}
+                downloadingId={downloadingId}
+                onViewDetails={setSelectedRx}
+                onDownloadPdf={(id) => void handleDownloadPdf(id)}
+              />
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      {/* S2: Interactive Post-Op Care Instructions */}
+      <Panel className="p-5 sm:p-6">
+        <div className="mb-4 flex items-center gap-2">
+          <ClipboardCheck className="h-5 w-5 text-[#0D9488]" />
+          <h2 className="text-lg font-bold text-[#0F2942]">
+            Post-Op Care Checklists ({postOpList.length})
+          </h2>
+        </div>
+
+        {postOpLoading ? (
+          <div className="space-y-3">
+            {[1, 2].map((i) => (
+              <div key={i} className="h-32 animate-pulse rounded-2xl bg-slate-100" />
+            ))}
+          </div>
+        ) : postOpError ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{postOpError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadPostOpCare()}
+              className="rounded-lg border border-rose-200 bg-white px-3 py-1 font-semibold text-rose-700 hover:bg-rose-100"
+            >
+              Retry
+            </button>
+          </div>
+        ) : postOpList.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
+            <ClipboardCheck className="mx-auto mb-2 h-7 w-7 text-slate-400" />
+            <p className="text-sm font-medium text-[#0F2942]">
+              No post-op care instructions yet
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Procedure-specific recovery checklists from your dentist will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {postOpList.map((inst) => (
+              <PostOpInstructionCard
+                key={inst.id}
+                instruction={inst}
+                updatingKey={updatingKey}
+                onToggleTask={(id, idx, comp) =>
+                  void handleToggleTask(id, idx, comp)
+                }
+              />
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      {selectedRx && (
+        <PrescriptionDetailsModal
+          prescription={selectedRx}
+          downloading={downloadingId === selectedRx.id}
+          onDownloadPdf={(id) => void handleDownloadPdf(id)}
+          onClose={() => setSelectedRx(null)}
+        />
+      )}
+    </div>
+  );
 }
