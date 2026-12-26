@@ -14,6 +14,8 @@ import {
 } from "@/components/dashboard/patient/PatientUI";
 
 import Odontogram from "@/components/dashboard/patient/Odontogram";
+import { DiagnosticImageViewer } from "@/components/dashboard/patient/DiagnosticImageViewer";
+import { TreatmentPlanDetailModal } from "@/components/dashboard/patient/TreatmentPlanDetailModal";
 
 import {
     getPatientRecordsSummary,
@@ -46,6 +48,10 @@ export default function PatientRecordsPage() {
     >([]);
     const [activeFilter, setActiveFilter] =
         useState<RecordsFilter>("all");
+    const [selectedDiagnostic, setSelectedDiagnostic] =
+        useState<DiagnosticRecord | null>(null);
+    const [selectedPlan, setSelectedPlan] =
+        useState<PatientTreatmentPlan | null>(null);
 
 
     const [stats, setStats] = useState({
@@ -266,9 +272,19 @@ export default function PatientRecordsPage() {
                                         className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 p-4"
                                     >
                                         <div className="flex items-center gap-3">
-                                            <div className="rounded-lg bg-teal-50 p-3 text-teal-700">
-                                                <FileText size={20} />
-                                            </div>
+                                            {record.signedUrl &&
+                                            record.mimeType !== "application/pdf" ? (
+                                                // eslint-disable-next-line @next/next/no-img-element
+                                                <img
+                                                    src={record.signedUrl}
+                                                    alt={record.title}
+                                                    className="h-12 w-16 rounded-lg border border-slate-200 object-cover"
+                                                />
+                                            ) : (
+                                                <div className="rounded-lg bg-teal-50 p-3 text-teal-700">
+                                                    <FileText size={20} />
+                                                </div>
+                                            )}
 
                                             <div>
                                                 <h3 className="font-semibold text-[#0F2942]">
@@ -290,11 +306,29 @@ export default function PatientRecordsPage() {
                                             </div>
                                         </div>
 
-                                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">
-                                            {record.recordType === "XRay"
-                                                ? "X-Ray"
-                                                : record.recordType}
-                                        </span>
+                                        <div className="flex items-center gap-2">
+                                            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">
+                                                {record.recordType === "XRay"
+                                                    ? "Periapical X-Ray"
+                                                    : record.recordType === "CBCT"
+                                                      ? "OPG / CBCT Scan"
+                                                      : record.recordType === "ClinicalReport"
+                                                        ? "Intraoral Photo"
+                                                        : record.recordType}
+                                            </span>
+                                            {record.signedUrl && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setSelectedDiagnostic(record)
+                                                    }
+                                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#0F2942] hover:border-[#0D9488] hover:text-[#0D9488]"
+                                                >
+                                                    <ImageIcon size={14} />
+                                                    Inspect / PDF
+                                                </button>
+                                            )}
+                                        </div>
                                     </div>
                                 ))}
                             </div>
@@ -355,9 +389,21 @@ export default function PatientRecordsPage() {
                                                     </p>
                                                 </div>
 
-                                                <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700">
-                                                    {plan.status}
-                                                </span>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700">
+                                                        {plan.status}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setSelectedPlan(plan)
+                                                        }
+                                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#0F2942] hover:border-[#0D9488] hover:text-[#0D9488]"
+                                                    >
+                                                        View Details
+                                                        <ArrowUpRight size={13} />
+                                                    </button>
+                                                </div>
                                             </div>
 
                                             {plan.diagnosis && (
@@ -412,6 +458,18 @@ export default function PatientRecordsPage() {
                         )}
                     </div>
                 </Panel>
+            )}
+            {selectedDiagnostic && (
+                <DiagnosticImageViewer
+                    record={selectedDiagnostic}
+                    onClose={() => setSelectedDiagnostic(null)}
+                />
+            )}
+            {selectedPlan && (
+                <TreatmentPlanDetailModal
+                    plan={selectedPlan}
+                    onClose={() => setSelectedPlan(null)}
+                />
             )}
         </div>
     );

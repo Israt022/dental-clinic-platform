@@ -39,6 +39,7 @@ export interface DiagnosticRecord {
     originalFileName: string;
     mimeType: string;
     fileSizeBytes: number;
+    signedUrl?: string | null;
     recordedAt: string;
     uploadedBy: {
         id: string;
