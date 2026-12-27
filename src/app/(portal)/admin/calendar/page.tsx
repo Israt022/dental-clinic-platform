@@ -21,7 +21,10 @@ import {
     getWaitingRoom,
     updateCalendarAppointmentStatus,
     getCalendarSchedule,
+    rescheduleCalendarAppointment,
 } from "@/services/calendar";
+import { WalkInBookingDrawer } from "@/components/dashboard/admin/calendar/WalkInBookingDrawer";
+import { supabase } from "@/lib/supabase";
 
 import {
     getBookingBranches,
@@ -63,6 +66,10 @@ export default function AdminCalendarPage() {
     const [loading, setLoading] = useState(true);
     const [waitingLoading, setWaitingLoading] = useState(false);
     const [chairModalOpen, setChairModalOpen] = useState(false);
+    const [walkInOpen, setWalkInOpen] = useState(false);
+    const [rescheduleTime, setRescheduleTime] = useState("10:00");
+    const [rescheduleChairId, setRescheduleChairId] = useState("");
+    const [rescheduling, setRescheduling] = useState(false);
     const [selectedAppointment, setSelectedAppointment] =
         useState<CalendarAppointment | null>(null);
 
@@ -260,6 +267,25 @@ export default function AdminCalendarPage() {
         void loadWaitingRoom();
     }, [loadWaitingRoom]);
 
+    // Subscribe to Supabase Realtime updates on appointments
+    useEffect(() => {
+        const channel = supabase
+            .channel("admin-calendar-appointments")
+            .on(
+                "postgres_changes",
+                { event: "*", schema: "public", table: "appointments" },
+                () => {
+                    void loadAppointments();
+                    void loadWaitingRoom();
+                },
+            )
+            .subscribe();
+
+        return () => {
+            void supabase.removeChannel(channel);
+        };
+    }, [loadAppointments, loadWaitingRoom]);
+
     const filteredAppointments = useMemo(() => {
         const normalizedSearch = (search ?? "").trim().toLowerCase();
 
@@ -333,9 +359,21 @@ export default function AdminCalendarPage() {
 
     return (
         <div className="space-y-6 pb-8">
-            <CalendarHeader
-                onManageChairs={() => setChairModalOpen(true)}
-            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex-1">
+                    <CalendarHeader
+                        onManageChairs={() => setChairModalOpen(true)}
+                    />
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setWalkInOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-teal px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-hover"
+                >
+                    <Plus className="size-4" />
+                    Walk-In / Phone Booking
+                </button>
+            </div>
 
             <CalendarStats
                 appointments={appointments}
@@ -444,6 +482,18 @@ export default function AdminCalendarPage() {
                 onRefresh={() => void loadChairs()}
             />
 
+            <WalkInBookingDrawer
+                open={walkInOpen}
+                onClose={() => setWalkInOpen(false)}
+                defaultDate={dateString}
+                branches={branches}
+                doctors={doctors}
+                chairs={chairs}
+                onBooked={async () => {
+                    await Promise.all([loadAppointments(), loadWaitingRoom()]);
+                }}
+            />
+
             {selectedAppointment && (
                 <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
                     <button
@@ -484,7 +534,59 @@ export default function AdminCalendarPage() {
                             <Detail label="Status" value={selectedAppointment.status} />
                         </div>
 
-                        <div className="mt-8 space-y-3">
+                        <div className="mt-6 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                            <p className="text-sm font-semibold text-navy">
+                                Reschedule / Move Chair
+                            </p>
+                            <div className="grid grid-cols-2 gap-2">
+                                <input
+                                    type="time"
+                                    value={rescheduleTime}
+                                    onChange={(e) => setRescheduleTime(e.target.value)}
+                                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                                />
+                                <select
+                                    value={rescheduleChairId || selectedAppointment.chairId || ""}
+                                    onChange={(e) => setRescheduleChairId(e.target.value)}
+                                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                                >
+                                    <option value="">Keep Chair</option>
+                                    {chairs.map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                            {c.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <button
+                                type="button"
+                                disabled={rescheduling}
+                                onClick={async () => {
+                                    setRescheduling(true);
+                                    try {
+                                        const iso = new Date(`${dateString}T${rescheduleTime}:00+06:00`).toISOString();
+                                        await rescheduleCalendarAppointment(selectedAppointment.id, {
+                                            appointmentDate: iso,
+                                            chairId: rescheduleChairId || selectedAppointment.chairId || undefined,
+                                        });
+                                        toast.success("Appointment rescheduled.");
+                                        setSelectedAppointment(null);
+                                        await Promise.all([loadAppointments(), loadWaitingRoom()]);
+                                    } catch (err) {
+                                        toast.error(
+                                            err instanceof Error ? err.message : "Reschedule failed.",
+                                        );
+                                    } finally {
+                                        setRescheduling(false);
+                                    }
+                                }}
+                                className="w-full rounded-lg bg-navy py-2 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
+                            >
+                                {rescheduling ? "Rescheduling..." : "Save New Slot"}
+                            </button>
+                        </div>
+
+                        <div className="mt-6 space-y-3">
                             <p className="text-sm font-semibold text-navy">
                                 Update Status
                             </p>

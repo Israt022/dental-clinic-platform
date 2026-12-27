@@ -128,3 +128,30 @@ export async function getCalendarSchedule(
         `/calendar/schedule?${query.toString()}`
     );
 }
+
+export async function rescheduleCalendarAppointment(
+    id: string,
+    payload: { appointmentDate: string; chairId?: string },
+): Promise<CalendarAppointment> {
+    return request(`/calendar/${encodeURIComponent(id)}/reschedule`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function createWalkInBooking(payload: {
+    bookingType: "WalkIn" | "Phone";
+    patientName: string;
+    patientPhone: string;
+    branchId: string;
+    dentistId: string;
+    chairId?: string;
+    appointmentDate: string;
+    durationMins?: number;
+    reason?: string;
+}): Promise<unknown> {
+    return request("/calendar/walk-in", {
+        method: "POST",
+        body: JSON.stringify(payload),
+    });
+}
