@@ -260,22 +260,36 @@ export default function AdminCalendarPage() {
         void loadWaitingRoom();
     }, [loadWaitingRoom]);
 
-    const filteredAppointments = useMemo(
-        () =>
-            appointments.filter((appointment) => {
-                const matchesSearch = appointment.patientName
-                    .toLowerCase()
-                    .includes(search.toLowerCase());
+    const filteredAppointments = useMemo(() => {
+        const normalizedSearch = (search ?? "").trim().toLowerCase();
 
-                const matchesStat =
-                    activeStat === "confirmed"
-                        ? appointment.status === "Confirmed"
-                        : true;
+        return appointments.filter((appointment) => {
+            const patientName = (
+                appointment.patientName ??
+                (appointment as { patient?: { name?: string | null } }).patient?.name ??
+                ""
+            ).toLowerCase();
+            const dentistName = (
+                appointment.dentistName ??
+                (appointment as { dentist?: { name?: string | null } }).dentist?.name ??
+                ""
+            ).toLowerCase();
+            const statusText = String(appointment.status ?? "").toLowerCase();
 
-                return matchesSearch && matchesStat;
-            }),
-        [appointments, search, activeStat]
-    );
+            const matchesSearch =
+                !normalizedSearch ||
+                patientName.includes(normalizedSearch) ||
+                dentistName.includes(normalizedSearch) ||
+                statusText.includes(normalizedSearch);
+
+            const matchesStat =
+                activeStat === "confirmed"
+                    ? appointment.status === "Confirmed"
+                    : true;
+
+            return matchesSearch && matchesStat;
+        });
+    }, [appointments, search, activeStat]);
 
     const handleStatusChange = async (
         id: string,

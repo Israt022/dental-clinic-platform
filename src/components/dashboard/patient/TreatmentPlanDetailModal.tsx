@@ -9,6 +9,12 @@ interface TreatmentPlanDetailModalProps {
   onClose: () => void;
 }
 
+function formatDoctorName(name: string) {
+  const trimmed = name.trim();
+  if (/^dr\.?\s/i.test(trimmed)) return trimmed;
+  return `Dr. ${trimmed}`;
+}
+
 export function TreatmentPlanDetailModal({
   plan,
   onClose,
@@ -28,7 +34,9 @@ export function TreatmentPlanDetailModal({
             <FileText className="h-5 w-5 text-[#0D9488]" />
             <div>
               <h3 className="text-base font-bold text-[#0F2942]">{plan.title}</h3>
-              <p className="text-xs text-slate-500">Dr. {plan.dentist.name}</p>
+              <p className="text-xs text-slate-500">
+                {formatDoctorName(plan.dentist.name)}
+              </p>
             </div>
           </div>
           <button

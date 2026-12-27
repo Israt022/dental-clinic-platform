@@ -31,7 +31,10 @@ export function PostOpInstructionCard({
               {instruction.title}
             </h3>
             <p className="mt-0.5 text-xs text-slate-600">
-              {instruction.procedure} • Dr. {instruction.dentist.name}
+              {instruction.procedure} •{" "}
+              {/^dr\.?\s/i.test(instruction.dentist.name.trim())
+                ? instruction.dentist.name
+                : `Dr. ${instruction.dentist.name}`}
             </p>
             {instruction.publishedAt && (
               <p className="mt-0.5 text-[11px] text-slate-400">

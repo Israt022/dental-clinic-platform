@@ -26,6 +26,16 @@ import {
     type PatientTreatmentPlan,
 } from "@/services/patientRecords";
 
+function formatDoctorName(name: string) {
+    const trimmed = name.trim();
+    if (/^dr\.?\s/i.test(trimmed)) return trimmed;
+    return `Dr. ${trimmed}`;
+}
+
+function formatPlanStatus(status: string) {
+    return status.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
 function formatDate(date: string) {
     return new Date(date).toLocaleDateString("en-US", {
         month: "long",
@@ -385,20 +395,20 @@ export default function PatientRecordsPage() {
                                                     </h3>
 
                                                     <p className="mt-1 text-xs text-slate-500">
-                                                        Dr. {plan.dentist.name}
+                                                        {formatDoctorName(plan.dentist.name)}
                                                     </p>
                                                 </div>
 
-                                                <div className="flex items-center gap-2">
-                                                    <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700">
-                                                        {plan.status}
+                                                <div className="flex flex-wrap items-center gap-2.5">
+                                                    <span className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700">
+                                                        {formatPlanStatus(plan.status)}
                                                     </span>
                                                     <button
                                                         type="button"
                                                         onClick={() =>
                                                             setSelectedPlan(plan)
                                                         }
-                                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#0F2942] hover:border-[#0D9488] hover:text-[#0D9488]"
+                                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2942] hover:border-[#0D9488] hover:text-[#0D9488]"
                                                     >
                                                         View Details
                                                         <ArrowUpRight size={13} />
@@ -408,8 +418,27 @@ export default function PatientRecordsPage() {
 
                                             {plan.diagnosis && (
                                                 <p className="mt-3 text-sm text-slate-600">
+                                                    <span className="font-semibold text-[#0F2942]">
+                                                        Diagnosis:
+                                                    </span>{" "}
                                                     {plan.diagnosis}
                                                 </p>
+                                            )}
+
+                                            {plan.items.length > 0 && (
+                                                <div className="mt-2.5 flex flex-wrap gap-2">
+                                                    {plan.items.map((item) => (
+                                                        <span
+                                                            key={item.id}
+                                                            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700"
+                                                        >
+                                                            {item.procedureName}
+                                                            <span className="text-[10px] text-slate-400">
+                                                                ({item.status})
+                                                            </span>
+                                                        </span>
+                                                    ))}
+                                                </div>
                                             )}
 
                                             <div className="mt-4">
