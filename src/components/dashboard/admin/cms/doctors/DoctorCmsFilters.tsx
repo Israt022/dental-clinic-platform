@@ -1,5 +1,9 @@
 import { Search, SlidersHorizontal } from "lucide-react";
-import { CLINIC_BRANCHES } from "@/data/clinic";
+
+interface BranchOption {
+    id: string;
+    name: string;
+}
 
 interface DoctorCmsFiltersProps {
     search: string;
@@ -10,18 +14,9 @@ interface DoctorCmsFiltersProps {
     onBranchChange: (value: string) => void;
     visibility: string;
     onVisibilityChange: (value: string) => void;
+    specialties: string[];
+    branches: BranchOption[];
 }
-
-const SPECIALTIES = [
-    "All",
-    "Preventive",
-    "Cosmetic",
-    "Implants",
-    "Orthodontics",
-    "Endodontics",
-    "Pediatric",
-    "Emergency",
-] as const;
 
 export default function DoctorCmsFilters({
     search,
@@ -32,6 +27,8 @@ export default function DoctorCmsFilters({
     onBranchChange,
     visibility,
     onVisibilityChange,
+    specialties,
+    branches,
 }: DoctorCmsFiltersProps) {
     return (
         <div className="flex flex-col gap-3 rounded-2xl border border-border-clinical bg-white p-4 shadow-sm lg:flex-row lg:items-center">
@@ -55,9 +52,10 @@ export default function DoctorCmsFilters({
                         aria-label="Filter by specialty"
                         className="h-11 w-full appearance-none rounded-xl border border-border-clinical bg-canvas pl-9 pr-9 text-sm text-navy outline-none focus:border-teal sm:w-44"
                     >
-                        {SPECIALTIES.map((spec) => (
+                        <option value="All">All Specialties</option>
+                        {specialties.map((spec) => (
                             <option key={spec} value={spec}>
-                                {spec === "All" ? "All Specialties" : spec}
+                                {spec}
                             </option>
                         ))}
                     </select>
@@ -70,7 +68,7 @@ export default function DoctorCmsFilters({
                     className="h-11 rounded-xl border border-border-clinical bg-canvas px-4 text-sm text-navy outline-none focus:border-teal sm:w-52"
                 >
                     <option value="All">All Branches</option>
-                    {CLINIC_BRANCHES.map((branch) => (
+                    {branches.map((branch) => (
                         <option key={branch.id} value={branch.id}>
                             {branch.name}
                         </option>

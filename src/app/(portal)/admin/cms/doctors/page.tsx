@@ -169,13 +169,27 @@ export default function AdminDoctorsCmsPage() {
         [doctors],
     );
 
+    const specialtyOptions = useMemo(
+        () =>
+            Array.from(
+                new Set(
+                    doctors
+                        .map((doc) => doc.specialty?.trim())
+                        .filter((val): val is ServiceCategory => Boolean(val)),
+                ),
+            ).sort((a, b) => a.localeCompare(b)),
+        [doctors],
+    );
+
     const filteredDoctors = useMemo(() => {
         const query = search.trim().toLowerCase();
 
         return doctors.filter(
             (doc) =>
                 (!query ||
-                    `${doc.name} ${doc.email}`.toLowerCase().includes(query)) &&
+                    `${doc.name} ${doc.email} ${doc.licenseNo}`
+                        .toLowerCase()
+                        .includes(query)) &&
                 (specialty === "All" || doc.specialty === specialty) &&
                 (branchId === "All" || doc.branchIds.includes(branchId)) &&
                 (visibility === "All" ||
@@ -462,6 +476,8 @@ export default function AdminDoctorsCmsPage() {
                             onBranchChange={setBranchId}
                             visibility={visibility}
                             onVisibilityChange={setVisibility}
+                            specialties={specialtyOptions}
+                            branches={activeBranches}
                         />
 
                         {loading ? (
