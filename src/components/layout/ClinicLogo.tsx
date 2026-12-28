@@ -13,21 +13,21 @@ export default function ClinicLogo({
         <Link
             href="/"
             aria-label={`${CLINIC_BRAND.name} home`}
-            className={`group inline-flex shrink-0 items-center gap-2.5 text-navy transition-opacity hover:opacity-85 ${className}`}
+            className={`inline-flex shrink-0 items-center gap-2 text-navy transition-opacity hover:opacity-80 ${className}`}
         >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mint text-teal ring-1 ring-border-clinical">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal text-white">
                 <ShieldPlus
-                    className="h-6 w-6"
+                    className="h-[19px] w-[19px]"
                     strokeWidth={1.8}
                 />
             </span>
 
-            <span className="min-w-0 leading-tight">
-                <span className="block whitespace-nowrap text-[15px] font-extrabold tracking-tight text-navy sm:text-base">
+            <span className="leading-none">
+                <span className="block whitespace-nowrap text-[13px] font-bold tracking-tight text-navy sm:text-sm">
                     {CLINIC_BRAND.name}
                 </span>
-                <span className="mt-0.5 block text-[10px] font-medium tracking-wide text-navy-muted">
-                    Dental Care
+                <span className="mt-1 block text-[9px] font-medium tracking-[0.08em] text-navy-muted">
+                    DENTAL CARE
                 </span>
             </span>
         </Link>
