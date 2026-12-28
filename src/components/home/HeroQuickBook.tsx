@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -14,8 +15,15 @@ import {
     Stethoscope,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CLINIC_BRANCHES, CLINIC_BRAND } from "@/data/clinic";
-import { DENTAL_SERVICES } from "@/data/services";
+import { CLINIC_BRAND } from "@/data/clinic";
+import type {
+    BookingBranch,
+    BookingService,
+} from "@/services/appointments";
+import {
+    getBookingBranches,
+    getBookingServices,
+} from "@/services/appointments";
 import type { CmsHeroBanner } from "@/services/cmsContent";
 import { getPublicHeroBanners } from "@/services/publicContent";
 
@@ -40,24 +48,96 @@ export function HeroQuickBook() {
     const [loadingBanners, setLoadingBanners] = useState(true);
     const [isHovered, setIsHovered] = useState(false);
 
-    const [selectedService, setSelectedService] = useState(
-        DENTAL_SERVICES[0].slug,
-    );
-    const [selectedBranch, setSelectedBranch] = useState(CLINIC_BRANCHES[0].id);
+    const [services, setServices] = useState<BookingService[]>([]);
+    const [branches, setBranches] = useState<BookingBranch[]>([]);
+    const [loadingBookingData, setLoadingBookingData] = useState(true);
+    const [bookingDataError, setBookingDataError] = useState("");
+
+    const [selectedService, setSelectedService] = useState("");
+    const [selectedBranch, setSelectedBranch] = useState("");
     const [selectedDate, setSelectedDate] = useState("");
 
     useEffect(() => {
         setSelectedDate(
-            new Date().toLocaleDateString("en-CA"),
+            new Date().toLocaleDateString("en-CA", {
+                timeZone: "Asia/Dhaka",
+            }),
         );
     }, []);
 
+    // Load active booking services and branches from the existing APIs.
+    useEffect(() => {
+        let active = true;
+
+        async function loadBookingData() {
+            setLoadingBookingData(true);
+            setBookingDataError("");
+
+            const [serviceResult, branchResult] = await Promise.allSettled([
+                getBookingServices(),
+                getBookingBranches(),
+            ]);
+
+            if (!active) return;
+
+            if (serviceResult.status === "fulfilled") {
+                const data = serviceResult.value;
+
+                setServices(data);
+                setSelectedService((current) =>
+                    data.some((service) => service.slug === current)
+                        ? current
+                        : data[0]?.slug ?? "",
+                );
+            }
+
+            if (branchResult.status === "fulfilled") {
+                const data = branchResult.value;
+
+                setBranches(data);
+                setSelectedBranch((current) =>
+                    data.some((branch) => branch.id === current)
+                        ? current
+                        : data[0]?.id ?? "",
+                );
+            }
+
+            if (
+                serviceResult.status === "rejected" ||
+                branchResult.status === "rejected"
+            ) {
+                const error =
+                    serviceResult.status === "rejected"
+                        ? serviceResult.reason
+                        : branchResult.status === "rejected"
+                            ? branchResult.reason
+                            : null;
+
+                setBookingDataError(
+                    error instanceof Error
+                        ? error.message
+                        : "Unable to load booking options. Please try again.",
+                );
+            }
+
+            setLoadingBookingData(false);
+        }
+
+        void loadBookingData();
+
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    // Load active CMS hero banners.
     useEffect(() => {
         let active = true;
 
         async function loadBanners() {
             try {
                 setLoadingBanners(true);
+
                 const data = await getPublicHeroBanners();
 
                 if (active) {
@@ -65,7 +145,7 @@ export function HeroQuickBook() {
                     setActiveIndex(0);
                 }
             } catch {
-                // Keep the local fallback banner if the public API is unavailable.
+                // Keep the local fallback banner if the API is unavailable.
             } finally {
                 if (active) setLoadingBanners(false);
             }
@@ -110,6 +190,8 @@ export function HeroQuickBook() {
     function handleQuickSearch(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
 
+        if (!selectedService || !selectedBranch || !selectedDate) return;
+
         const params = new URLSearchParams({
             service: selectedService,
             branch: selectedBranch,
@@ -121,6 +203,9 @@ export function HeroQuickBook() {
 
     const pad = (n: number) => String(n).padStart(2, "0");
 
+    const bookingOptionsUnavailable =
+        !loadingBookingData && (services.length === 0 || branches.length === 0);
+
     return (
         <section className="relative bg-ice pb-12 sm:pb-16">
             {/* Hero banner */}
@@ -131,7 +216,7 @@ export function HeroQuickBook() {
                     onMouseLeave={() => setIsHovered(false)}
                 >
                     <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
-                        {/* Copy */}
+                        {/* Hero content */}
                         <div className="order-2 lg:order-1 lg:col-span-5">
                             <AnimatePresence mode="wait">
                                 <motion.div
@@ -199,34 +284,43 @@ export function HeroQuickBook() {
                                             href="/calculator"
                                             className="inline-flex min-h-touch items-center justify-center gap-2 rounded-lg border border-border-clinical bg-canvas px-6 py-3 text-sm font-semibold text-navy transition-colors hover:border-teal hover:text-teal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
                                         >
-                                            <span>Estimate Treatment Cost</span>
+                                            Estimate Treatment Cost
                                         </Link>
                                     </div>
                                 </motion.div>
                             </AnimatePresence>
 
-                            {/* Facts derived from existing clinic data */}
+                            {/* Live booking data counts */}
                             <dl className="mt-10 flex gap-8 border-t border-border-clinical pt-6">
                                 <div>
                                     <dt className="text-xs font-medium uppercase tracking-wider text-navy-muted/70">
                                         Treatments
                                     </dt>
                                     <dd className="mt-1 text-2xl font-bold tabular-nums text-navy">
-                                        {DENTAL_SERVICES.length}
+                                        {loadingBookingData ? (
+                                            <span className="inline-block h-7 w-8 animate-pulse rounded bg-border-clinical" />
+                                        ) : (
+                                            services.length
+                                        )}
                                     </dd>
                                 </div>
+
                                 <div>
                                     <dt className="text-xs font-medium uppercase tracking-wider text-navy-muted/70">
                                         Branches
                                     </dt>
                                     <dd className="mt-1 text-2xl font-bold tabular-nums text-navy">
-                                        {CLINIC_BRANCHES.length}
+                                        {loadingBookingData ? (
+                                            <span className="inline-block h-7 w-8 animate-pulse rounded bg-border-clinical" />
+                                        ) : (
+                                            branches.length
+                                        )}
                                     </dd>
                                 </div>
                             </dl>
                         </div>
 
-                        {/* Image + carousel controls */}
+                        {/* Hero image and carousel */}
                         <div className="order-1 lg:order-2 lg:col-span-7">
                             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-card border border-border-clinical bg-ice sm:aspect-[16/10] lg:aspect-[4/3.4]">
                                 <AnimatePresence mode="wait">
@@ -244,9 +338,7 @@ export function HeroQuickBook() {
                                                 : { opacity: 0 }
                                         }
                                         transition={{
-                                            duration: shouldReduceMotion
-                                                ? 0
-                                                : 0.2,
+                                            duration: shouldReduceMotion ? 0 : 0.2,
                                         }}
                                         className="absolute inset-0"
                                     >
@@ -269,14 +361,10 @@ export function HeroQuickBook() {
                                             <button
                                                 key={slide.id}
                                                 type="button"
-                                                onClick={() =>
-                                                    setActiveIndex(idx)
-                                                }
+                                                onClick={() => setActiveIndex(idx)}
                                                 aria-label={`Show banner ${idx + 1}`}
                                                 aria-current={
-                                                    idx === safeIndex
-                                                        ? "true"
-                                                        : undefined
+                                                    idx === safeIndex ? "true" : undefined
                                                 }
                                                 className="group flex min-h-touch items-center px-1"
                                             >
@@ -311,6 +399,7 @@ export function HeroQuickBook() {
                                                     strokeWidth={1.5}
                                                 />
                                             </button>
+
                                             <button
                                                 type="button"
                                                 onClick={handleNext}
@@ -331,13 +420,13 @@ export function HeroQuickBook() {
                 </div>
             </div>
 
-            {/* Floating Quick Slot Finder Bar (overlaps hero) */}
+            {/* Dynamic Quick Slot Finder */}
             <div className="relative z-10 mx-auto -mt-12 max-w-7xl px-4 sm:-mt-14 sm:px-6 lg:px-8">
                 <form
                     onSubmit={handleQuickSearch}
                     className="rounded-card border border-border-clinical bg-canvas p-4 shadow-sm sm:p-5"
                 >
-                    <div className="mb-3 flex items-center justify-between">
+                    <div className="mb-3 flex items-center justify-between gap-3">
                         <span className="text-xs font-semibold uppercase tracking-wider text-navy">
                             Quick Slot Finder
                         </span>
@@ -347,7 +436,17 @@ export function HeroQuickBook() {
                         </span>
                     </div>
 
+                    {bookingDataError && (
+                        <p
+                            role="alert"
+                            className="mb-3 rounded-lg border border-crimson/20 bg-crimson/5 p-3 text-xs text-crimson"
+                        >
+                            {bookingDataError}
+                        </p>
+                    )}
+
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        {/* Treatment */}
                         <label className="block">
                             <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-navy-muted">
                                 <Stethoscope
@@ -359,22 +458,28 @@ export function HeroQuickBook() {
 
                             <select
                                 value={selectedService}
-                                onChange={(e) =>
-                                    setSelectedService(e.target.value)
-                                }
-                                className="min-h-touch w-full rounded-lg border border-border-clinical bg-ice px-3 text-sm text-navy outline-none focus:border-teal"
+                                onChange={(e) => setSelectedService(e.target.value)}
+                                disabled={loadingBookingData || services.length === 0}
+                                className="min-h-touch w-full rounded-lg border border-border-clinical bg-ice px-3 text-sm text-navy outline-none focus:border-teal disabled:cursor-not-allowed disabled:opacity-60"
                             >
-                                {DENTAL_SERVICES.map((service) => (
-                                    <option
-                                        key={service.id}
-                                        value={service.slug}
-                                    >
-                                        {service.name}
-                                    </option>
-                                ))}
+                                {loadingBookingData ? (
+                                    <option value="">Loading treatments...</option>
+                                ) : services.length === 0 ? (
+                                    <option value="">No treatments available</option>
+                                ) : (
+                                    services.map((service) => (
+                                        <option
+                                            key={service.id}
+                                            value={service.slug}
+                                        >
+                                            {service.name}
+                                        </option>
+                                    ))
+                                )}
                             </select>
                         </label>
 
+                        {/* Branch */}
                         <label className="block">
                             <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-navy-muted">
                                 <MapPin
@@ -386,19 +491,28 @@ export function HeroQuickBook() {
 
                             <select
                                 value={selectedBranch}
-                                onChange={(e) =>
-                                    setSelectedBranch(e.target.value)
-                                }
-                                className="min-h-touch w-full rounded-lg border border-border-clinical bg-ice px-3 text-sm text-navy outline-none focus:border-teal"
+                                onChange={(e) => setSelectedBranch(e.target.value)}
+                                disabled={loadingBookingData || branches.length === 0}
+                                className="min-h-touch w-full rounded-lg border border-border-clinical bg-ice px-3 text-sm text-navy outline-none focus:border-teal disabled:cursor-not-allowed disabled:opacity-60"
                             >
-                                {CLINIC_BRANCHES.map((branch) => (
-                                    <option key={branch.id} value={branch.id}>
-                                        {branch.name}
-                                    </option>
-                                ))}
+                                {loadingBookingData ? (
+                                    <option value="">Loading branches...</option>
+                                ) : branches.length === 0 ? (
+                                    <option value="">No branches available</option>
+                                ) : (
+                                    branches.map((branch) => (
+                                        <option
+                                            key={branch.id}
+                                            value={branch.id}
+                                        >
+                                            {branch.name}
+                                        </option>
+                                    ))
+                                )}
                             </select>
                         </label>
 
+                        {/* Date */}
                         <label className="block">
                             <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-navy-muted">
                                 <Calendar
@@ -412,17 +526,22 @@ export function HeroQuickBook() {
                                 type="date"
                                 min={selectedDate || undefined}
                                 value={selectedDate}
-                                onChange={(e) =>
-                                    setSelectedDate(e.target.value)
-                                }
+                                onChange={(e) => setSelectedDate(e.target.value)}
                                 className="min-h-touch w-full rounded-lg border border-border-clinical bg-ice px-3 text-sm text-navy outline-none focus:border-teal tabular-nums"
                             />
                         </label>
 
+                        {/* Submit */}
                         <div className="flex items-end">
                             <button
                                 type="submit"
-                                disabled={!selectedDate}
+                                disabled={
+                                    loadingBookingData ||
+                                    bookingOptionsUnavailable ||
+                                    !selectedService ||
+                                    !selectedBranch ||
+                                    !selectedDate
+                                }
                                 className="inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-lg bg-teal px-4 text-sm font-semibold text-canvas transition-colors hover:bg-teal-hover disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 <span>See Available Times</span>
@@ -433,6 +552,12 @@ export function HeroQuickBook() {
                             </button>
                         </div>
                     </div>
+
+                    {!loadingBookingData && bookingOptionsUnavailable && (
+                        <p className="mt-3 text-xs text-navy-muted">
+                            Booking options are currently unavailable. Please try again later.
+                        </p>
+                    )}
                 </form>
             </div>
         </section>
