@@ -1,84 +1,95 @@
-import Image from "next/image";
-import Link from "next/link";
-import { CalendarCheck, Star } from "lucide-react";
-import type { Doctor } from "@/types/clinic";
 
-const DOCTOR_PORTRAITS: Record<string, string> = {
-  "dr-ariful-hassan": "/images/doctors/doctor-1.jpg",
-  "dr-nadia-rahman": "/images/doctors/doctor-2.jpg",
-  "dr-tariq-mahmud": "/images/doctors/doctor-3.jpg",
-  "dr-farhana-kabir": "/images/doctors/doctor-4.jpg",
-};
+import Link from "next/link";
+import { CalendarCheck, MapPin, UserRound } from "lucide-react";
+import type { PublicDentist } from "@/services/cmsContent";
 
 interface DoctorCardProps {
-  doctor: Doctor;
+  doctor: PublicDentist;
 }
 
 export function DoctorCard({ doctor }: DoctorCardProps) {
-  const portraitSrc =
-    DOCTOR_PORTRAITS[doctor.slug] ?? "/images/doctors/doctor-1.jpg";
+  const branches = (doctor.dentistBranches ?? [])
+    .map((item) => item.branch?.name)
+    .filter((name): name is string => Boolean(name));
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-card border border-border-clinical bg-canvas transition-colors hover:border-teal/50">
-      {/* 4:5 Portrait Frame (PDF Section 2.2) */}
-      <div className="relative aspect-[4/5] w-full overflow-hidden border-b border-border-clinical bg-ice">
-        <Image
-          src={portraitSrc}
-          alt={`Illustrative demo portrait for ${doctor.name}`}
-          fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-          className="object-cover"
-        />
-        <span className="absolute left-3 top-3 rounded-full bg-mint/95 px-2.5 py-0.5 text-[11px] font-semibold text-teal ring-1 ring-teal/20">
-          {doctor.specialty}
-        </span>
-        <span className="absolute bottom-2.5 left-2.5 rounded bg-navy/80 px-2 py-0.5 text-[10px] font-medium text-canvas">
-          Demo Portrait
-        </span>
+    <article className="flex flex-col overflow-hidden rounded-xl border border-border-clinical bg-canvas transition-colors hover:border-teal/50">
+      {/* Dentist Avatar */}
+      <div className="relative flex aspect-[5/4] w-full items-center justify-center overflow-hidden border-b border-border-clinical bg-ice">
+        {doctor.avatar ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={doctor.avatar}
+            alt={doctor.name}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-mint text-teal">
+              <UserRound className="h-8 w-8" strokeWidth={1.2} />
+            </div>
+          </div>
+        )}
+
+        {doctor.specialty && (
+          <span className="absolute left-2 top-2 max-w-[85%] truncate rounded-full bg-mint/95 px-2 py-0.5 text-[10px] font-semibold text-teal ring-1 ring-teal/20">
+            {doctor.specialty}
+          </span>
+        )}
       </div>
 
-      {/* Card Body */}
-      <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+      {/* Dentist Information */}
+      <div className="flex flex-1 flex-col justify-between p-3">
         <div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber tabular-nums">
-              <Star className="h-3.5 w-3.5 fill-amber text-amber" strokeWidth={1.5} />
-              {doctor.demoRating.toFixed(1)} (Demo)
+          {doctor.yearsExperience !== null && (
+            <span className="text-[10px] font-medium text-navy-muted">
+              {doctor.yearsExperience}+ years experience
             </span>
-            <span className="text-xs font-medium text-navy-muted/70 tabular-nums">
-              {doctor.yearsExperience}+ yrs exp
-            </span>
-          </div>
+          )}
 
-          <h3 className="mt-2 text-lg font-bold text-navy">{doctor.name}</h3>
-          <p className="mt-0.5 text-xs font-medium text-sky">
-            {doctor.credentials}
-          </p>
-          <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-navy-muted/80">
-            {doctor.bio}
-          </p>
+          <h3 className="mt-1 text-base font-bold leading-snug text-navy">
+            {doctor.name}
+          </h3>
+
+          {doctor.credentials && (
+            <p className="mt-0.5 line-clamp-1 text-[11px] font-medium text-sky">
+              {doctor.credentials}
+            </p>
+          )}
+
+          {doctor.bio && (
+            <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-navy-muted/80">
+              {doctor.bio}
+            </p>
+          )}
+
+          {branches.length > 0 && (
+            <div className="mt-2 flex items-start gap-1 text-[10px] text-navy-muted">
+              <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-teal" />
+              <span className="line-clamp-1">{branches.join(", ")}</span>
+            </div>
+          )}
         </div>
 
-        <div className="mt-4 space-y-3 border-t border-border-clinical pt-3.5">
-          <div className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-mint px-2.5 py-1.5 text-xs font-semibold text-emerald">
-            <CalendarCheck className="h-3.5 w-3.5" strokeWidth={1.5} />
-            <span className="truncate tabular-nums">
-              {doctor.demoNextSlotLabel}
-            </span>
+        <div className="mt-3 space-y-2 border-t border-border-clinical pt-2.5">
+          <div className="inline-flex w-full items-center justify-center gap-1 rounded-md bg-mint px-2 py-1.5 text-[10px] font-semibold text-emerald">
+            <CalendarCheck className="h-3 w-3" strokeWidth={1.5} />
+            <span>Accepting Appointments</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-1.5">
             <Link
-              href={`/doctors/${doctor.slug}`}
-              className="inline-flex min-h-touch items-center justify-center rounded-lg border border-border-clinical bg-ice px-2.5 text-xs font-semibold text-navy transition-colors hover:border-teal hover:text-teal"
+              href="/doctors"
+              className="inline-flex min-h-9 items-center justify-center rounded-md border border-border-clinical px-1.5 text-[10px] font-semibold text-navy transition-colors hover:border-teal hover:text-teal"
             >
-              View Profile
+              All Doctors
             </Link>
+
             <Link
-              href={`/book?doctor=${doctor.slug}`}
-              className="inline-flex min-h-touch items-center justify-center rounded-lg bg-teal px-2.5 text-xs font-semibold text-canvas transition-colors hover:bg-teal-hover"
+              href="/book"
+              className="inline-flex min-h-9 items-center justify-center rounded-md bg-teal px-1.5 text-[10px] font-semibold text-canvas transition-colors hover:bg-teal-hover"
             >
-              Book Doctor
+              Book Now
             </Link>
           </div>
         </div>
