@@ -12,8 +12,8 @@ export const NAV_LINKS = [
 export const SPECIALTY_GROUPS: ServiceCategory[] = [
     "Preventive",
     "Cosmetic",
-    "Orthodontics",
     "Implants",
+    "Orthodontics",
     "Endodontics",
     "Pediatric",
     "Emergency",

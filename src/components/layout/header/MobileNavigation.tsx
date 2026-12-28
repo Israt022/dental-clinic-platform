@@ -1,14 +1,23 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
 import {
-    CalendarCheck,
+    ChevronDown,
+    ArrowRight,
+    LayoutDashboard,
+    LogIn,
     LogOut,
-    UserRound,
 } from "lucide-react";
-
-import { NAV_LINKS } from "./header.data";
+import { motion, AnimatePresence } from "motion/react";
+import {
+    NAV_LINKS,
+    SPECIALTY_GROUPS,
+} from "./header.data";
+import {
+    getPublicDentalServices,
+    type CmsDentalService,
+} from "@/services/cmsContent";
 
 interface MobileNavigationProps {
     isOpen: boolean;
@@ -31,93 +40,158 @@ export default function MobileNavigation({
     onClose,
     onLogout,
 }: MobileNavigationProps) {
+    const [services, setServices] = useState<CmsDentalService[]>([]);
+    const [treatmentsOpen, setTreatmentsOpen] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+
+        getPublicDentalServices()
+            .then((data) => {
+                if (active) setServices(data);
+            })
+            .catch((error) => {
+                console.error("MOBILE NAVIGATION SERVICES ERROR:", error);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, []);
+
     return (
         <AnimatePresence>
             {isOpen && (
-                <motion.div
-                    initial={{ opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
+                <motion.nav
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
                     transition={{ duration: 0.2 }}
-                    className="border-t border-border-clinical bg-canvas px-4 py-4 lg:hidden"
+                    aria-label="Mobile navigation"
+                    className="overflow-hidden border-t border-border-clinical bg-canvas xl:hidden"
                 >
-                    <nav aria-label="Mobile Navigation" className="space-y-1">
-                        <Link
-                            href="/services"
-                            onClick={onClose}
-                            className="flex min-h-touch items-center justify-between rounded-lg px-3 text-sm font-semibold text-navy hover:bg-ice"
-                        >
-                            <span>All Treatments</span>
-                            <span className="text-xs text-teal">Directory</span>
-                        </Link>
+                    <div className="max-h-[calc(100dvh-80px)] space-y-1 overflow-y-auto px-4 py-4">
+                        <div>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setTreatmentsOpen((value) => !value)
+                                }
+                                aria-expanded={treatmentsOpen}
+                                className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-sm font-semibold text-navy hover:bg-ice"
+                            >
+                                Treatments
+                                <ChevronDown
+                                    className={`h-4 w-4 transition-transform ${treatmentsOpen ? "rotate-180" : ""
+                                        }`}
+                                />
+                            </button>
+
+                            <AnimatePresence>
+                                {treatmentsOpen && (
+                                    <motion.div
+                                        initial={{ opacity: 0, height: 0 }}
+                                        animate={{ opacity: 1, height: "auto" }}
+                                        exit={{ opacity: 0, height: 0 }}
+                                        className="overflow-hidden"
+                                    >
+                                        <Link
+                                            href="/services"
+                                            onClick={onClose}
+                                            className="ml-3 flex min-h-10 items-center gap-2 rounded-lg px-3 text-xs font-bold text-teal hover:bg-ice"
+                                        >
+                                            View All Treatments
+                                            <ArrowRight className="h-3.5 w-3.5" />
+                                        </Link>
+
+                                        {SPECIALTY_GROUPS.map((category) => {
+                                            const categoryServices = services.filter(
+                                                (service) => service.category === category,
+                                            );
+
+                                            if (!categoryServices.length) return null;
+
+                                            return (
+                                                <div key={category} className="ml-3 py-2">
+                                                    <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-teal">
+                                                        {category}
+                                                    </p>
+
+                                                    {categoryServices.map((service) => (
+                                                        <Link
+                                                            key={service.id}
+                                                            href={`/services/${encodeURIComponent(
+                                                                service.slug,
+                                                            )}`}
+                                                            onClick={onClose}
+                                                            className="flex min-h-9 items-center rounded-lg px-3 text-xs text-navy-muted hover:bg-ice hover:text-teal"
+                                                        >
+                                                            {service.name}
+                                                        </Link>
+                                                    ))}
+                                                </div>
+                                            );
+                                        })}
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                        </div>
 
                         {NAV_LINKS.map((link) => (
                             <Link
                                 key={link.href}
                                 href={link.href}
                                 onClick={onClose}
-                                className="flex min-h-touch items-center rounded-lg px-3 text-sm font-medium text-navy-muted hover:bg-ice hover:text-teal"
+                                className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-navy hover:bg-ice hover:text-teal"
                             >
                                 {link.label}
                             </Link>
                         ))}
-                    </nav>
 
-                    {!authLoading && (
-                        <div className="mt-4 flex flex-col gap-2 border-t border-border-clinical pt-4">
-                            {isAuthenticated ? (
+                        <div className="my-3 border-t border-border-clinical" />
+
+                        {!authLoading &&
+                            (isAuthenticated ? (
                                 <>
                                     <Link
                                         href={dashboardRoute}
                                         onClick={onClose}
-                                        className="inline-flex min-h-touch items-center justify-center gap-2 rounded-lg bg-ice px-4 text-sm font-semibold text-teal"
+                                        className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-navy hover:bg-ice"
                                     >
-                                        <UserRound className="h-4 w-4" />
+                                        <LayoutDashboard className="h-4 w-4 text-teal" />
                                         {dashboardLabel}
                                     </Link>
 
                                     <button
                                         type="button"
-                                        onClick={onLogout}
                                         disabled={logoutLoading}
-                                        className="inline-flex min-h-touch items-center justify-center gap-2 rounded-lg border border-border-clinical px-4 text-sm font-medium text-navy hover:bg-ice disabled:opacity-60"
+                                        onClick={onLogout}
+                                        className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-semibold text-crimson hover:bg-red-50 disabled:opacity-50"
                                     >
                                         <LogOut className="h-4 w-4" />
-                                        {logoutLoading ? "Logging out..." : "Logout"}
+                                        {logoutLoading ? "Signing out..." : "Logout"}
                                     </button>
                                 </>
                             ) : (
-                                <>
-                                    <Link
-                                        href="/login"
-                                        onClick={onClose}
-                                        className="inline-flex min-h-touch items-center justify-center gap-2 rounded-lg border border-border-clinical bg-ice px-4 text-sm font-medium text-navy"
-                                    >
-                                        <UserRound className="h-4 w-4" />
-                                        Patient Login
-                                    </Link>
+                                <Link
+                                    href="/login"
+                                    onClick={onClose}
+                                    className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-navy hover:bg-ice"
+                                >
+                                    <LogIn className="h-4 w-4 text-teal" />
+                                    Login
+                                </Link>
+                            ))}
 
-                                    <Link
-                                        href="/register"
-                                        onClick={onClose}
-                                        className="inline-flex min-h-touch items-center justify-center rounded-lg border border-teal px-4 text-sm font-semibold text-teal"
-                                    >
-                                        Create Account
-                                    </Link>
-                                </>
-                            )}
-
-                            <Link
-                                href="/book"
-                                onClick={onClose}
-                                className="inline-flex min-h-touch items-center justify-center gap-2 rounded-lg bg-teal px-4 text-sm font-semibold text-canvas hover:bg-teal-hover"
-                            >
-                                <CalendarCheck className="h-4 w-4" />
-                                Book Appointment
-                            </Link>
-                        </div>
-                    )}
-                </motion.div>
+                        <Link
+                            href="/book"
+                            onClick={onClose}
+                            className="mt-3 flex min-h-11 items-center justify-center rounded-lg bg-teal px-4 text-sm font-bold text-white transition-colors hover:bg-teal-hover"
+                        >
+                            Book Appointment
+                        </Link>
+                    </div>
+                </motion.nav>
             )}
         </AnimatePresence>
     );

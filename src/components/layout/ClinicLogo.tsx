@@ -12,18 +12,22 @@ export default function ClinicLogo({
     return (
         <Link
             href="/"
-            className={`flex shrink-0 items-center gap-2.5 text-navy transition-opacity hover:opacity-90 ${className}`}
+            aria-label={`${CLINIC_BRAND.name} home`}
+            className={`group inline-flex shrink-0 items-center gap-2.5 text-navy transition-opacity hover:opacity-85 ${className}`}
         >
-            <span className="flex h-10 w-10 items-center justify-center rounded-card bg-mint text-teal ring-1 ring-border-clinical">
-                <ShieldPlus className="h-5 w-5" strokeWidth={1.5} />
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mint text-teal ring-1 ring-border-clinical">
+                <ShieldPlus
+                    className="h-6 w-6"
+                    strokeWidth={1.8}
+                />
             </span>
 
-            <span className="leading-tight">
-                <span className="block text-base font-bold tracking-tight text-navy">
+            <span className="min-w-0 leading-tight">
+                <span className="block whitespace-nowrap text-[15px] font-extrabold tracking-tight text-navy sm:text-base">
                     {CLINIC_BRAND.name}
                 </span>
-                <span className="block text-[11px] font-medium text-navy-muted/70">
-                    Clinical Platform (Demo)
+                <span className="mt-0.5 block text-[10px] font-medium tracking-wide text-navy-muted">
+                    Dental Care
                 </span>
             </span>
         </Link>

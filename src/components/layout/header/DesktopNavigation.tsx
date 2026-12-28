@@ -1,103 +1,137 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-
-import { DENTAL_SERVICES } from "@/data/services";
+import { ChevronDown, ArrowRight } from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
 import {
     NAV_LINKS,
     SPECIALTY_GROUPS,
 } from "./header.data";
+import {
+    getPublicDentalServices,
+    type CmsDentalService,
+} from "@/services/cmsContent";
 
 export default function DesktopNavigation() {
-    const [megaMenuOpen, setMegaMenuOpen] = useState(false);
+    const [services, setServices] = useState<CmsDentalService[]>([]);
+    const [isOpen, setIsOpen] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+
+        getPublicDentalServices()
+            .then((data) => {
+                if (active) setServices(data);
+            })
+            .catch((error) => {
+                console.error("NAVIGATION SERVICES ERROR:", error);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    const groupedServices = useMemo(
+        () =>
+            SPECIALTY_GROUPS.map((category) => ({
+                category,
+                services: services.filter(
+                    (service) => service.category === category,
+                ),
+            })).filter((group) => group.services.length > 0),
+        [services],
+    );
+
+    const linkClass =
+        "inline-flex h-10 items-center justify-center whitespace-nowrap text-[13px] font-semibold leading-none text-navy-muted transition-colors hover:text-teal";
 
     return (
         <nav
-            aria-label="Primary Navigation"
-            className="hidden items-center gap-0.5 lg:flex"
+            aria-label="Main navigation"
+            className="hidden items-center gap-5 xl:flex"
         >
             <div
                 className="relative"
-                onMouseEnter={() => setMegaMenuOpen(true)}
-                onMouseLeave={() => setMegaMenuOpen(false)}
+                onMouseEnter={() => setIsOpen(true)}
+                onMouseLeave={() => setIsOpen(false)}
             >
                 <button
                     type="button"
-                    onClick={() => setMegaMenuOpen((prev) => !prev)}
-                    aria-expanded={megaMenuOpen}
-                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-[13px] font-medium text-navy-muted transition-colors hover:bg-ice hover:text-teal"
+                    aria-expanded={isOpen}
+                    aria-haspopup="true"
+                    onClick={() => setIsOpen((value) => !value)}
+                    className={`${linkClass} gap-1.5 ${isOpen ? "text-teal" : ""
+                        }`}
                 >
                     Treatments
-
                     <ChevronDown
-                        className={`h-3.5 w-3.5 transition-transform duration-200 ${megaMenuOpen ? "rotate-180 text-teal" : ""
+                        className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""
                             }`}
-                        strokeWidth={1.5}
                     />
                 </button>
 
                 <AnimatePresence>
-                    {megaMenuOpen && (
+                    {isOpen && (
                         <motion.div
-                            initial={{ opacity: 0, y: 6 }}
+                            initial={{ opacity: 0, y: 8 }}
                             animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: 6 }}
-                            transition={{ duration: 0.2 }}
-                            className="absolute left-0 top-full w-[540px] pt-2"
+                            exit={{ opacity: 0, y: 8 }}
+                            transition={{ duration: 0.16 }}
+                            className="absolute left-1/2 top-full z-50 w-[560px] -translate-x-1/2 pt-3"
                         >
-                            <div className="rounded-card border border-border-clinical bg-canvas p-5 shadow-lg">
-                                <div className="mb-3 flex items-center justify-between border-b border-border-clinical pb-2.5">
-                                    <span className="text-xs font-semibold uppercase tracking-wider text-navy-muted/70">
-                                        Treatments by Specialty
-                                    </span>
+                            <div className="rounded-xl border border-border-clinical bg-canvas p-5 shadow-xl">
+                                <div className="mb-4 flex items-center justify-between border-b border-border-clinical pb-3">
+                                    <div>
+                                        <p className="text-sm font-bold text-navy">
+                                            Explore Treatments
+                                        </p>
+                                        <p className="mt-1 text-xs text-navy-muted">
+                                            Browse our available dental procedures.
+                                        </p>
+                                    </div>
 
                                     <Link
                                         href="/services"
-                                        onClick={() => setMegaMenuOpen(false)}
-                                        className="text-xs font-semibold text-teal hover:text-teal-hover"
+                                        onClick={() => setIsOpen(false)}
+                                        className="inline-flex items-center gap-1 text-xs font-semibold text-teal hover:text-teal-hover"
                                     >
-                                        View All Services →
+                                        All Treatments
+                                        <ArrowRight className="h-3.5 w-3.5" />
                                     </Link>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-3">
-                                    {SPECIALTY_GROUPS.map((category) => {
-                                        const items = DENTAL_SERVICES.filter(
-                                            (service) => service.category === category
-                                        );
-
-                                        if (items.length === 0) return null;
-
-                                        return (
-                                            <div key={category} className="space-y-1">
-                                                <p className="text-xs font-semibold text-navy">
-                                                    {category}
+                                {groupedServices.length > 0 ? (
+                                    <div className="grid grid-cols-2 gap-x-6 gap-y-5">
+                                        {groupedServices.map((group) => (
+                                            <div key={group.category}>
+                                                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-teal">
+                                                    {group.category}
                                                 </p>
 
-                                                {items.map((service) => (
-                                                    <Link
-                                                        key={service.id}
-                                                        href={`/services/${service.slug}`}
-                                                        onClick={() => setMegaMenuOpen(false)}
-                                                        className="block rounded-lg px-2 py-1.5 text-sm text-navy-muted transition-colors hover:bg-mint hover:text-teal"
-                                                    >
-                                                        <span className="block font-medium">
+                                                <div className="space-y-1">
+                                                    {group.services.map((service) => (
+                                                        <Link
+                                                            key={service.id}
+                                                            href={`/services/${encodeURIComponent(
+                                                                service.slug,
+                                                            )}`}
+                                                            onClick={() => setIsOpen(false)}
+                                                            className="block rounded-lg px-2.5 py-2 text-xs font-medium text-navy-muted transition-colors hover:bg-ice hover:text-teal"
+                                                        >
                                                             {service.name}
-                                                        </span>
-
-                                                        <span className="text-xs text-navy-muted/70 tabular-nums">
-                                                            From ${service.basePrice} •{" "}
-                                                            {service.durationMins} min
-                                                        </span>
-                                                    </Link>
-                                                ))}
+                                                        </Link>
+                                                    ))}
+                                                </div>
                                             </div>
-                                        );
-                                    })}
-                                </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="py-5 text-center text-sm text-navy-muted">
+                                        No treatments currently available.
+                                    </p>
+                                )}
                             </div>
                         </motion.div>
                     )}
@@ -108,7 +142,7 @@ export default function DesktopNavigation() {
                 <Link
                     key={link.href}
                     href={link.href}
-                    className="rounded-lg px-2.5 py-2 text-[13px] font-medium text-navy-muted transition-colors hover:bg-ice hover:text-teal"
+                    className={linkClass}
                 >
                     {link.label}
                 </Link>
