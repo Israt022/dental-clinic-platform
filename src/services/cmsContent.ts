@@ -518,3 +518,172 @@ export async function getPublicDentists(): Promise<PublicDentist[]> {
 
     return (result.data ?? []) as PublicDentist[];
 }
+export interface CmsPatientReview {
+    id: string;
+    patientName: string;
+    serviceTag: string | null;
+    comment: string;
+    rating: number;
+    isApproved: boolean;
+    displayOrder: number;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface CmsCareJourneyConfig {
+    id: string;
+    key: string;
+    eyebrow: string;
+    title: string;
+    description: string;
+    updatedAt: string;
+}
+
+export interface CmsCareJourneyStep {
+    id: string;
+    step: number;
+    iconName: string;
+    title: string;
+    description: string;
+    displayOrder: number;
+    isActive: boolean;
+}
+
+export interface CmsSterilizationHighlight {
+    id: string;
+    title: string;
+    detail: string;
+    displayOrder: number;
+    isActive: boolean;
+}
+
+export interface CmsCareJourney {
+    config: CmsCareJourneyConfig | null;
+    steps: CmsCareJourneyStep[];
+    highlights: CmsSterilizationHighlight[];
+}
+
+// Patient Reviews
+export async function getCmsPatientReviews(): Promise<CmsPatientReview[]> {
+    const res = await cmsRequest<CmsPatientReview[]>("/reviews");
+    return res.data;
+}
+
+export async function createCmsPatientReview(payload: {
+    patientName: string;
+    serviceTag?: string;
+    comment: string;
+    rating: number;
+    displayOrder?: number;
+}) {
+    return cmsRequest<CmsPatientReview>("/reviews", {
+        method: "POST",
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function updateCmsPatientReview(
+    id: string,
+    payload: Partial<{
+        patientName: string;
+        serviceTag: string | null;
+        comment: string;
+        rating: number;
+        displayOrder: number;
+        isApproved: boolean;
+    }>,
+) {
+    return cmsRequest<CmsPatientReview>(`/reviews/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function deleteCmsPatientReview(id: string) {
+    return cmsRequest<null>(`/reviews/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+    });
+}
+
+// Care Journey
+export async function getCmsCareJourney(): Promise<CmsCareJourney> {
+    const res = await cmsRequest<CmsCareJourney>("/care-journey");
+    return res.data;
+}
+
+export async function updateCmsCareJourneyConfig(payload: {
+    eyebrow: string;
+    title: string;
+    description: string;
+}) {
+    return cmsRequest<CmsCareJourneyConfig>("/care-journey/config", {
+        method: "PUT",
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function createCmsCareJourneyStep(payload: {
+    step: number;
+    iconName: string;
+    title: string;
+    description: string;
+    displayOrder: number;
+    isActive: boolean;
+}) {
+    return cmsRequest<CmsCareJourneyStep>("/care-journey/steps", {
+        method: "POST",
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function updateCmsCareJourneyStep(
+    id: string,
+    payload: Partial<Omit<CmsCareJourneyStep, "id">>,
+) {
+    return cmsRequest<CmsCareJourneyStep>(
+        `/care-journey/steps/${encodeURIComponent(id)}`,
+        {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+        },
+    );
+}
+
+export async function deleteCmsCareJourneyStep(id: string) {
+    return cmsRequest<null>(
+        `/care-journey/steps/${encodeURIComponent(id)}`,
+        { method: "DELETE" },
+    );
+}
+
+export async function createCmsSterilizationHighlight(payload: {
+    title: string;
+    detail: string;
+    displayOrder: number;
+    isActive: boolean;
+}) {
+    return cmsRequest<CmsSterilizationHighlight>("/care-journey/highlights", {
+        method: "POST",
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function updateCmsSterilizationHighlight(
+    id: string,
+    payload: Partial<Omit<CmsSterilizationHighlight, "id">>,
+) {
+    return cmsRequest<CmsSterilizationHighlight>(
+        `/care-journey/highlights/${encodeURIComponent(id)}`,
+        {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+        },
+    );
+}
+
+export async function deleteCmsSterilizationHighlight(id: string) {
+    return cmsRequest<null>(
+        `/care-journey/highlights/${encodeURIComponent(id)}`,
+        { method: "DELETE" },
+    );
+}

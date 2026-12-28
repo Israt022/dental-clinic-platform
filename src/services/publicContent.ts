@@ -36,3 +36,60 @@ export async function getPublicHeroBanners(): Promise<CmsHeroBanner[]> {
 export async function getPublicFaqs(): Promise<CmsFaqItem[]> {
     return publicFetch<CmsFaqItem[]>("/faqs");
 }
+export interface PublicPatientReview {
+    id: string;
+    patientName: string;
+    serviceTag: string | null;
+    comment: string;
+    rating: number;
+    createdAt: string;
+}
+
+export interface PublicCareJourney {
+    config: {
+        eyebrow: string;
+        title: string;
+        description: string;
+    } | null;
+    steps: {
+        id: string;
+        step: number;
+        iconName: string;
+        title: string;
+        description: string;
+    }[];
+    highlights: {
+        id: string;
+        title: string;
+        detail: string;
+    }[];
+}
+
+async function fetchPublicContent<T>(endpoint: string): Promise<T> {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+
+    if (!apiUrl) {
+        throw new Error("API URL is not configured.");
+    }
+
+    const response = await fetch(
+        `${apiUrl.replace(/\/$/, "")}/public/content/${endpoint}`,
+        { method: "GET", cache: "no-store" },
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message || "Failed to fetch public content.");
+    }
+
+    return result.data as T;
+}
+
+export function getPublicPatientReviews(): Promise<PublicPatientReview[]> {
+    return fetchPublicContent<PublicPatientReview[]>("reviews");
+}
+
+export function getPublicCareJourney(): Promise<PublicCareJourney> {
+    return fetchPublicContent<PublicCareJourney>("care-journey");
+}
