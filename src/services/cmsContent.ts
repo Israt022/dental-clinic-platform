@@ -399,6 +399,52 @@ export async function getPublicDentalServices(): Promise<CmsDentalService[]> {
     );
 }
 
+// Public Before & After Cases
+
+export interface PublicBeforeAfterCase {
+    id: string;
+    title: string;
+    diagnosis: string | null;
+    treatmentDuration: string | null;
+    beforeImageUrl: string;
+    afterImageUrl: string;
+    procedureTags: string[];
+    dentist: {
+        id: string;
+        name: string;
+    };
+    service: {
+        id: string;
+        name: string;
+        category: string;
+    } | null;
+}
+
+export async function getPublicBeforeAfterCases(): Promise<
+    PublicBeforeAfterCase[]
+> {
+    if (!API_URL) {
+        throw new Error("API URL is not configured.");
+    }
+
+    const response = await fetch(
+        `${API_URL.replace(/\/$/, "")}/public/content/cases`,
+        {
+            method: "GET",
+            cache: "no-store",
+        },
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(
+            result.message || "Failed to fetch before and after cases.",
+        );
+    }
+
+    return (result.data ?? []) as PublicBeforeAfterCase[];
+}
 export async function createCmsDentalService(
     payload: DentalServicePayload,
 ) {

@@ -2,127 +2,220 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { ArrowLeftRight, Clock, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Clock,
+  ShieldCheck,
+  Stethoscope,
+} from "lucide-react";
 import { DOCTORS } from "@/data/doctors";
-import type { BeforeAfterCase } from "@/types/clinic";
 
-interface BeforeAfterSliderProps {
-  item: BeforeAfterCase;
+interface BeforeAfterSliderItem {
+  id: string;
+  title: string;
+  category?: string;
+  serviceSlug?: string;
+  doctorSlug?: string;
+  diagnosis?: string | null;
+  treatmentTime?: string;
+  treatmentDuration?: string | null;
+  procedureTags?: string[];
+  demoConsentRefId?: string;
+  consentRefId?: string;
+  beforePlaceholderLabel?: string;
+  afterPlaceholderLabel?: string;
+  beforeImageUrl?: string | null;
+  afterImageUrl?: string | null;
+  dentist?: { name?: string | null } | null;
+  service?: {
+    name?: string | null;
+    category?: string | null;
+  } | null;
 }
 
-export function BeforeAfterSlider({ item }: BeforeAfterSliderProps) {
+interface BeforeAfterSliderProps {
+  item: BeforeAfterSliderItem;
+  compact?: boolean;
+}
+
+export function BeforeAfterSlider({
+  item,
+  compact = false,
+}: BeforeAfterSliderProps) {
   const [splitPercent, setSplitPercent] = useState(50);
 
-  const doctor = DOCTORS.find((d) => d.slug === item.doctorSlug);
+  const doctor = item.doctorSlug
+    ? DOCTORS.find((d) => d.slug === item.doctorSlug)
+    : undefined;
+
+  const dentistName = item.dentist?.name || doctor?.name;
+
+  const category =
+    item.service?.category || item.category || "Dental Treatment";
+
+  const serviceName = item.service?.name;
+  const duration = item.treatmentDuration || item.treatmentTime;
+
+  const beforeImage =
+    item.beforeImageUrl || "/images/cases/smile-before.jpg";
+
+  const afterImage =
+    item.afterImageUrl || "/images/cases/smile-after.jpg";
+
+  const tags = Array.isArray(item.procedureTags)
+    ? item.procedureTags
+    : [];
+
+  const hasConsent = Boolean(
+    item.consentRefId || item.demoConsentRefId
+  );
 
   return (
-    <article className="overflow-hidden rounded-card border border-border-clinical bg-canvas">
-      {/* 16:10 Exact Alignment Comparison Frame (PDF Section 2.2) */}
-      <div className="relative aspect-[16/10] w-full select-none overflow-hidden bg-ice">
-        {/* After Layer (Full Width) */}
-        <div className="absolute inset-0 bg-mint">
+    <article
+      className={`group overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-teal-200 hover:shadow-lg ${compact ? "rounded-2xl" : "rounded-3xl"
+        }`}
+    >
+      {/* Comparison Images */}
+      <div
+        className={`relative overflow-hidden bg-slate-100 ${compact ? "aspect-[16/9]" : "aspect-[16/9]"
+          }`}
+      >
+        <div className="absolute inset-0">
           <Image
-            src="/images/cases/smile-after.jpg"
-            alt={`Illustrative demo after visual for ${item.title}`}
+            src={afterImage}
+            alt={`After treatment: ${item.title}`}
             fill
-            sizes="(max-width: 1024px) 100vw, 50vw"
-            className="object-cover"
+            unoptimized
+            sizes="(max-width: 768px) 100vw, 50vw"
+            className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
           />
         </div>
 
-        {/* Before Layer (Clipped by splitPercent) */}
         <div
-          className="absolute inset-0 bg-ice"
-          style={{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }}
+          className="absolute inset-0"
+          style={{
+            clipPath: `inset(0 ${100 - splitPercent}% 0 0)`,
+          }}
         >
           <Image
-            src="/images/cases/smile-before.jpg"
-            alt={`Illustrative demo before visual for ${item.title}`}
+            src={beforeImage}
+            alt={`Before treatment: ${item.title}`}
             fill
-            sizes="(max-width: 1024px) 100vw, 50vw"
+            unoptimized
+            sizes="(max-width: 768px) 100vw, 50vw"
             className="object-cover"
           />
         </div>
 
-        {/* Illustrative Demo Notice */}
-        <span className="pointer-events-none absolute left-3 top-3 rounded bg-navy/85 px-2 py-0.5 text-[10px] font-medium text-canvas">
-          Illustrative Demo Visual
-        </span>
+        <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-between px-3">
+          <span className="rounded-md bg-slate-950/75 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md">
+            Before
+          </span>
+          <span className="rounded-md bg-teal-700/90 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md">
+            After
+          </span>
+        </div>
 
-        {/* Vertical Divider Line & Handle */}
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 w-0.5 bg-teal"
+          className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-white shadow-md"
           style={{ left: `${splitPercent}%` }}
         >
-          <span className="absolute top-1/2 -left-4 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-teal bg-canvas text-teal shadow-sm">
-            <ArrowLeftRight className="h-4 w-4" strokeWidth={1.5} />
-          </span>
+          <div className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-teal-700 text-white shadow-lg">
+            <ArrowLeftRight size={15} />
+          </div>
         </div>
 
-        {/* Accessible Range Input Overlay */}
         <input
           type="range"
-          min={5}
-          max={95}
+          min="0"
+          max="100"
           value={splitPercent}
-          onChange={(e) => setSplitPercent(Number(e.target.value))}
-          aria-label={`Compare before and after for ${item.title}`}
-          className="absolute inset-0 z-10 h-full w-full cursor-ew-resize opacity-0"
+          onChange={(event) =>
+            setSplitPercent(Number(event.target.value))
+          }
+          aria-label={`Compare before and after images for ${item.title}`}
+          className="absolute inset-0 z-20 h-full w-full cursor-ew-resize opacity-0"
         />
 
-        {/* Corner Badges */}
-        <span className="pointer-events-none absolute bottom-3 left-3 rounded bg-navy/85 px-2 py-0.5 text-[11px] font-semibold text-canvas">
-          Before
-        </span>
-        <span className="pointer-events-none absolute bottom-3 right-3 rounded bg-teal/90 px-2 py-0.5 text-[11px] font-semibold text-canvas">
-          After
-        </span>
+        <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-950/70 px-3 py-1.5 text-[10px] font-medium text-white backdrop-blur-md">
+          Drag to compare
+        </div>
       </div>
 
-      {/* Case Metadata */}
-      <div className="space-y-3 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="rounded-full bg-mint px-2.5 py-0.5 text-xs font-semibold text-teal">
-            {item.category}
+      {/* Information */}
+      <div className={compact ? "p-4 sm:p-5" : "p-6 sm:p-7"}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-teal-50 px-3 py-1 text-[11px] font-bold text-teal-800">
+            {category}
           </span>
-          <span className="inline-flex items-center gap-1 text-xs text-navy-muted/75 tabular-nums">
-            <Clock className="h-3.5 w-3.5 text-teal" strokeWidth={1.5} />
-            {item.treatmentTime}
-          </span>
-        </div>
 
-        <div>
-          <h3 className="text-base font-bold text-navy">{item.title}</h3>
-          <p className="mt-1 text-xs text-navy-muted/80">{item.diagnosis}</p>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {item.procedureTags.map((tag) => (
-            <span
-              key={tag}
-              className="rounded border border-border-clinical bg-ice px-2 py-0.5 text-[11px] font-medium text-navy-muted"
-            >
-              {tag}
+          {hasConsent && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
+              <ShieldCheck size={12} />
+              Verified
             </span>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-clinical pt-3 text-xs">
-          <span className="inline-flex items-center gap-1 text-navy-muted/70">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald" strokeWidth={1.5} />
-            {item.demoConsentRefId}
-          </span>
-          {doctor && (
-            <Link
-              href={`/doctors/${doctor.slug}`}
-              className="font-semibold text-teal hover:text-teal-hover"
-            >
-              {doctor.name} →
-            </Link>
           )}
         </div>
+
+        <h3
+          className={`mt-3 font-bold leading-snug text-[#0F2942] transition-colors group-hover:text-teal-800 ${compact
+            ? "line-clamp-2 text-base sm:text-lg"
+            : "text-xl sm:text-2xl"
+            }`}
+        >
+          {item.title}
+        </h3>
+
+        {item.diagnosis && (
+          <p
+            className={`mt-2 text-sm leading-6 text-slate-500 ${compact ? "line-clamp-2" : ""
+              }`}
+          >
+            {item.diagnosis}
+          </p>
+        )}
+
+        {(duration || serviceName) && (
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
+            {duration && (
+              <span className="inline-flex items-center gap-1.5">
+                <Clock size={14} className="text-teal-700" />
+                {duration}
+              </span>
+            )}
+
+            {serviceName && (
+              <span className="inline-flex items-center gap-1.5">
+                <Stethoscope size={14} className="text-teal-700" />
+                {serviceName}
+              </span>
+            )}
+          </div>
+        )}
+
+        {tags.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {tags.slice(0, compact ? 3 : undefined).map((tag, index) => (
+              <span
+                key={`${tag}-${index}`}
+                className="rounded-md bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {dentistName && (
+          <div className="mt-4 border-t border-slate-100 pt-3">
+            <p className="text-xs text-slate-500">
+              Treated by{" "}
+              <span className="font-semibold text-slate-800">
+                Dr. {dentistName}
+              </span>
+            </p>
+          </div>
+        )}
       </div>
     </article>
   );
