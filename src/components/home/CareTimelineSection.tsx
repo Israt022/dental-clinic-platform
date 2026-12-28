@@ -1,3 +1,4 @@
+
 import {
   CalendarCheck,
   ClipboardCheck,
@@ -31,35 +32,34 @@ function renderJourneyIcon(iconName: string) {
 
 export async function CareTimelineSection() {
   let content = null;
-  let error = false;
 
   try {
     content = await getPublicCareJourney();
-  } catch (err) {
-    console.error("Failed to load care journey content:", err);
-    error = true;
+  } catch (error) {
+    console.error("Failed to load care journey content:", error);
   }
 
   const config = content?.config;
   const steps = content?.steps ?? [];
   const highlights = content?.highlights ?? [];
 
-  if (error || (!config && steps.length === 0 && highlights.length === 0)) {
-    return null;
-  }
-
   return (
     <section className="bg-canvas py-14 sm:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {config && (
-          <SectionHeading
-            eyebrow={config.eyebrow}
-            title={config.title}
-            description={config.description}
-          />
-        )}
+        <SectionHeading
+          eyebrow={
+            config?.eyebrow ?? "Patient Care Journey & Sterilization"
+          }
+          title={
+            config?.title ?? "Your Journey to a Healthier Smile"
+          }
+          description={
+            config?.description ??
+            "From your first appointment to personalized treatment and follow-up care, every step is designed around your comfort and safety."
+          }
+        />
 
-        {steps.length > 0 && (
+        {steps.length > 0 ? (
           <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {steps.map((item) => (
               <div
@@ -86,9 +86,21 @@ export async function CareTimelineSection() {
               </div>
             ))}
           </div>
+        ) : (
+          <div className="mt-8 rounded-card border border-border-clinical bg-ice px-6 py-10 text-center">
+            <CalendarCheck className="mx-auto h-8 w-8 text-teal" />
+
+            <h3 className="mt-3 text-base font-bold text-navy">
+              Care Journey Coming Soon
+            </h3>
+
+            <p className="mt-2 text-sm text-navy-muted">
+              Our patient care journey details will be available here soon.
+            </p>
+          </div>
         )}
 
-        {highlights.length > 0 && (
+        {highlights.length > 0 ? (
           <div className="mt-6 grid grid-cols-1 gap-4 rounded-card border border-border-clinical bg-mint p-6 md:grid-cols-3">
             {highlights.map((highlight) => (
               <div key={highlight.id} className="flex items-start gap-3">
@@ -107,6 +119,19 @@ export async function CareTimelineSection() {
                 </div>
               </div>
             ))}
+          </div>
+        ) : (
+          <div className="mt-6 rounded-card border border-border-clinical bg-mint px-6 py-6 text-center">
+            <Sparkles className="mx-auto h-6 w-6 text-teal" />
+
+            <h3 className="mt-2 text-sm font-bold text-navy">
+              Our Clinical Hygiene Standards
+            </h3>
+
+            <p className="mt-1 text-xs text-navy-muted">
+              More information about our sterilization and patient safety
+              practices will be available soon.
+            </p>
           </div>
         )}
       </div>
