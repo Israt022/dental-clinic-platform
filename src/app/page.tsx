@@ -7,6 +7,8 @@ import { CareTimelineSection } from "@/components/home/CareTimelineSection";
 import { ClinicalFaqsSection } from "@/components/home/ClinicalFaqsSection";
 import { ReviewsAndJournalSection } from "@/components/home/ReviewsAndJournalSection";
 
+export const dynamic = "force-dynamic";
+
 export default function HomePage() {
   return (
     <>
