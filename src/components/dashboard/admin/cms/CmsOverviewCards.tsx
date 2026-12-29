@@ -5,6 +5,7 @@ import {
     FileText,
     MessageSquareQuote,
     ShoppingBag,
+    Sparkles,
     Stethoscope,
     Wallet,
 } from "lucide-react";
@@ -57,6 +58,14 @@ const cmsSections = [
         href: "/admin/cms/products",
         icon: ShoppingBag,
         badge: "CMS • Shop",
+    },
+    {
+        title: "Care Journey & Hygiene",
+        description:
+            "Manage the Homepage animated patient care timeline steps and clinical hygiene standards.",
+        href: "/admin/cms/care-journey",
+        icon: Sparkles,
+        badge: "CMS • Journey",
     },
 ] as const;
 

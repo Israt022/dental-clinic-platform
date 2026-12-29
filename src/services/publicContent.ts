@@ -51,6 +51,7 @@ export interface PublicCareJourney {
         eyebrow: string;
         title: string;
         description: string;
+        isActive?: boolean;
     } | null;
     steps: {
         id: string;
