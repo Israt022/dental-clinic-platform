@@ -22,6 +22,8 @@ export interface AdminProductRecord {
     price: number;
     imageUrl: string | null;
     imagePublicId: string | null;
+    imagePosX: number;
+    imagePosY: number;
     inStock: boolean;
     isActive: boolean;
     displayOrder: number;
@@ -37,8 +39,20 @@ export interface ProductPayload {
     price: number;
     imageUrl?: string;
     imagePublicId?: string;
+    imagePosX?: number;
+    imagePosY?: number;
     inStock?: boolean;
     isActive?: boolean;
+}
+
+export interface PaginatedProductsResponse {
+    data: AdminProductRecord[];
+    meta: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+    };
 }
 
 async function getAdminToken(): Promise<string> {
@@ -144,9 +158,21 @@ export async function deleteAdminProductCategory(id: string): Promise<void> {
 }
 
 // --- Products ---
-export async function getAdminProducts(): Promise<AdminProductRecord[]> {
+export async function getAdminProducts(params?: {
+    page?: number;
+    limit?: number;
+    category?: string;
+    search?: string;
+}): Promise<PaginatedProductsResponse> {
     const token = await getAdminToken();
-    const res = await fetch(`${API_URL}/admin/products`, {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    if (params?.category && params.category !== "All") {
+        qs.set("category", params.category);
+    }
+    if (params?.search?.trim()) qs.set("search", params.search.trim());
+    const res = await fetch(`${API_URL}/admin/products?${qs.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
     });
@@ -154,7 +180,15 @@ export async function getAdminProducts(): Promise<AdminProductRecord[]> {
     if (!res.ok || !json.success) {
         throw new Error(json.message || "Failed to load products.");
     }
-    return json.data;
+    return {
+        data: json.data,
+        meta: json.meta ?? {
+            total: json.data.length,
+            page: 1,
+            limit: 12,
+            totalPages: 1,
+        },
+    };
 }
 
 export async function createAdminProduct(

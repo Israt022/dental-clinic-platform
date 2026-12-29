@@ -5,9 +5,11 @@ import toast from "react-hot-toast";
 import {
     AlertCircle,
     Edit3,
+    Eye,
     Loader2,
     Plus,
     RefreshCw,
+    RotateCcw,
     Search,
     ShoppingBag,
     Tag,
@@ -29,6 +31,9 @@ import {
     type AdminProductRecord,
 } from "@/services/adminProducts";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
+import { PaginationBar } from "@/components/shared/PaginationBar";
+
+const ITEMS_PER_PAGE = 12;
 
 export default function AdminProductsCmsPage() {
     const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -39,12 +44,19 @@ export default function AdminProductsCmsPage() {
 
     const [search, setSearch] = useState("");
     const [categoryFilter, setCategoryFilter] = useState("All");
+    const [page, setPage] = useState(1);
+    const [total, setTotal] = useState(0);
+    const [totalPages, setTotalPages] = useState(1);
 
     // Category creation state
     const [newCategoryName, setNewCategoryName] = useState("");
     const [creatingCategory, setCreatingCategory] = useState(false);
 
-    // Product modal state
+    // View product modal
+    const [viewingProduct, setViewingProduct] =
+        useState<AdminProductRecord | null>(null);
+
+    // Product create/edit modal state
     const [modalOpen, setModalOpen] = useState(false);
     const [editingProduct, setEditingProduct] =
         useState<AdminProductRecord | null>(null);
@@ -54,9 +66,12 @@ export default function AdminProductsCmsPage() {
     const [name, setName] = useState("");
     const [category, setCategory] = useState("");
     const [shortDescription, setShortDescription] = useState("");
+    const [description, setDescription] = useState("");
     const [price, setPrice] = useState("");
     const [imageUrl, setImageUrl] = useState("");
     const [imagePublicId, setImagePublicId] = useState("");
+    const [imagePosX, setImagePosX] = useState(50);
+    const [imagePosY, setImagePosY] = useState(50);
     const [inStock, setInStock] = useState(true);
     const [isActive, setIsActive] = useState(true);
 
@@ -64,11 +79,18 @@ export default function AdminProductsCmsPage() {
         setLoading(true);
         setError(null);
         try {
-            const [prods, cats] = await Promise.all([
-                getAdminProducts(),
+            const [prodRes, cats] = await Promise.all([
+                getAdminProducts({
+                    page,
+                    limit: ITEMS_PER_PAGE,
+                    category: categoryFilter,
+                    search,
+                }),
                 getAdminProductCategories(),
             ]);
-            setProducts(prods);
+            setProducts(prodRes.data);
+            setTotal(prodRes.meta.total);
+            setTotalPages(prodRes.meta.totalPages);
             setCategories(cats);
         } catch (err) {
             setError(
@@ -79,7 +101,7 @@ export default function AdminProductsCmsPage() {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [page, categoryFilter, search]);
 
     useEffect(() => {
         void loadAll();
@@ -100,20 +122,6 @@ export default function AdminProductsCmsPage() {
         ],
         [categories],
     );
-
-    const filtered = useMemo(() => {
-        const q = search.trim().toLowerCase();
-        return products.filter((p) => {
-            const matchesCat =
-                categoryFilter === "All" || p.category === categoryFilter;
-            const matchesSearch =
-                !q ||
-                `${p.name} ${p.category} ${p.shortDescription}`
-                    .toLowerCase()
-                    .includes(q);
-            return matchesCat && matchesSearch;
-        });
-    }, [products, categoryFilter, search]);
 
     const handleCreateCategory = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -170,9 +178,12 @@ export default function AdminProductsCmsPage() {
         setName("");
         setCategory(activeCategoryOptions[0]?.value ?? "");
         setShortDescription("");
+        setDescription("");
         setPrice("");
         setImageUrl("");
         setImagePublicId("");
+        setImagePosX(50);
+        setImagePosY(50);
         setInStock(true);
         setIsActive(true);
         setModalOpen(true);
@@ -183,9 +194,12 @@ export default function AdminProductsCmsPage() {
         setName(p.name);
         setCategory(p.category);
         setShortDescription(p.shortDescription);
+        setDescription(p.description ?? "");
         setPrice(String(p.price));
         setImageUrl(p.imageUrl ?? "");
         setImagePublicId(p.imagePublicId ?? "");
+        setImagePosX(p.imagePosX ?? 50);
+        setImagePosY(p.imagePosY ?? 50);
         setInStock(p.inStock);
         setIsActive(p.isActive);
         setModalOpen(true);
@@ -207,6 +221,8 @@ export default function AdminProductsCmsPage() {
             const uploaded = await uploadAdminProductImage(file);
             setImageUrl(uploaded.secureUrl);
             setImagePublicId(uploaded.publicId);
+            setImagePosX(50);
+            setImagePosY(50);
             toast.success("Image uploaded to Cloudinary.");
         } catch (err) {
             toast.error(
@@ -233,35 +249,38 @@ export default function AdminProductsCmsPage() {
         setSaving(true);
         try {
             if (editingProduct) {
-                const updated = await updateAdminProduct(editingProduct.id, {
+                await updateAdminProduct(editingProduct.id, {
                     name: name.trim(),
                     category: category.trim(),
                     shortDescription: shortDescription.trim(),
+                    description: description.trim(),
                     price: numericPrice,
                     imageUrl: imageUrl.trim(),
                     imagePublicId: imagePublicId.trim(),
+                    imagePosX,
+                    imagePosY,
                     inStock,
                     isActive,
                 });
-                setProducts((prev) =>
-                    prev.map((p) => (p.id === updated.id ? updated : p)),
-                );
                 toast.success("Product updated.");
             } else {
-                const created = await createAdminProduct({
+                await createAdminProduct({
                     name: name.trim(),
                     category: category.trim(),
                     shortDescription: shortDescription.trim(),
+                    description: description.trim() || undefined,
                     price: numericPrice,
                     imageUrl: imageUrl.trim() || undefined,
                     imagePublicId: imagePublicId.trim() || undefined,
+                    imagePosX,
+                    imagePosY,
                     inStock,
                     isActive,
                 });
-                setProducts((prev) => [created, ...prev]);
                 toast.success("Product created.");
             }
             setModalOpen(false);
+            await loadAll();
         } catch (err) {
             toast.error(
                 err instanceof Error ? err.message : "Failed to save product.",
@@ -290,8 +309,12 @@ export default function AdminProductsCmsPage() {
     const handleDelete = async (id: string) => {
         try {
             await deleteAdminProduct(id);
-            setProducts((prev) => prev.filter((p) => p.id !== id));
             toast.success("Product deleted.");
+            if (products.length === 1 && page > 1) {
+                setPage(page - 1);
+            } else {
+                await loadAll();
+            }
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Delete failed.");
         }
@@ -309,7 +332,7 @@ export default function AdminProductsCmsPage() {
                             Shop Products &amp; Categories
                         </h1>
                         <p className="mt-0.5 text-sm text-navy-muted">
-                            Upload product images to Cloudinary and manage dynamic categories for /shop.
+                            Upload product images, adjust card framing, and manage /shop categories.
                         </p>
                     </div>
                 </div>
@@ -411,14 +434,20 @@ export default function AdminProductsCmsPage() {
                     <input
                         type="search"
                         value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        onChange={(e) => {
+                            setSearch(e.target.value);
+                            setPage(1);
+                        }}
                         placeholder="Search products..."
                         className="h-10 w-full rounded-xl border border-border-clinical bg-canvas pl-10 pr-4 text-sm text-navy outline-none focus:border-teal"
                     />
                 </div>
                 <SelectDropdown
                     value={categoryFilter}
-                    onChange={setCategoryFilter}
+                    onChange={(val) => {
+                        setCategoryFilter(val);
+                        setPage(1);
+                    }}
                     options={filterCategoryOptions}
                     className="sm:w-52"
                     ariaLabel="Filter by product category"
@@ -433,91 +462,171 @@ export default function AdminProductsCmsPage() {
             )}
 
             {loading ? (
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {[1, 2, 3].map((i) => (
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {[1, 2, 3, 4, 5, 6].map((i) => (
                         <div
                             key={i}
-                            className="h-56 animate-pulse rounded-2xl border border-border-clinical bg-white"
+                            className="h-64 animate-pulse rounded-2xl border border-border-clinical bg-white"
                         />
                     ))}
                 </div>
-            ) : filtered.length === 0 ? (
+            ) : products.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-border-clinical bg-white p-10 text-center text-sm text-navy-muted">
                     No products found. Click &ldquo;Add Product&rdquo; to add an oral-care item.
                 </div>
             ) : (
-                <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                    {filtered.map((product) => (
-                        <div
-                            key={product.id}
-                            className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border-clinical bg-white shadow-xs"
-                        >
-                            <div>
-                                <div className="aspect-[16/10] w-full bg-ice">
-                                    {product.imageUrl ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
-                                            src={product.imageUrl}
-                                            alt={product.name}
-                                            className="h-full w-full object-cover"
-                                        />
-                                    ) : (
-                                        <div className="flex h-full w-full items-center justify-center text-slate-400">
-                                            <ShoppingBag className="h-8 w-8" />
-                                        </div>
-                                    )}
-                                </div>
-                                <div className="p-5">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="rounded-full bg-mint px-2.5 py-0.5 text-[11px] font-semibold text-teal">
-                                            {product.category}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => void handleToggleActive(product)}
-                                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                                product.isActive
-                                                    ? "bg-emerald-50 text-emerald-700"
-                                                    : "bg-slate-100 text-slate-600"
-                                            }`}
-                                        >
-                                            {product.isActive ? "Active" : "Hidden"}
-                                        </button>
+                <>
+                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                        {products.map((product) => (
+                            <div
+                                key={product.id}
+                                className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border-clinical bg-white shadow-xs"
+                            >
+                                <div>
+                                    <div className="aspect-[16/10] w-full bg-ice">
+                                        {product.imageUrl ? (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img
+                                                src={product.imageUrl}
+                                                alt={product.name}
+                                                style={{
+                                                    objectPosition: `${product.imagePosX ?? 50}% ${product.imagePosY ?? 50}%`,
+                                                }}
+                                                className="h-full w-full object-cover"
+                                            />
+                                        ) : (
+                                            <div className="flex h-full w-full items-center justify-center text-slate-400">
+                                                <ShoppingBag className="h-8 w-8" />
+                                            </div>
+                                        )}
                                     </div>
-                                    <h3 className="mt-3 text-base font-bold text-navy">
-                                        {product.name}
-                                    </h3>
-                                    <p className="mt-1 text-xs text-navy-muted">
-                                        {product.shortDescription}
-                                    </p>
-                                    <p className="mt-2 text-sm font-bold text-navy tabular-nums">
-                                        ৳{product.price.toLocaleString("en-BD")}
-                                    </p>
+                                    <div className="p-5">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="rounded-full bg-mint px-2.5 py-0.5 text-[11px] font-semibold text-teal">
+                                                {product.category}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    void handleToggleActive(product)
+                                                }
+                                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                                    product.isActive
+                                                        ? "bg-emerald-50 text-emerald-700"
+                                                        : "bg-slate-100 text-slate-600"
+                                                }`}
+                                            >
+                                                {product.isActive ? "Active" : "Hidden"}
+                                            </button>
+                                        </div>
+                                        <h3 className="mt-3 text-base font-bold text-navy">
+                                            {product.name}
+                                        </h3>
+                                        <p className="mt-1 text-xs text-navy-muted">
+                                            {product.shortDescription}
+                                        </p>
+                                        <p className="mt-2 text-sm font-bold text-navy tabular-nums">
+                                            ৳{product.price.toLocaleString("en-BD")}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setViewingProduct(product)}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-navy hover:border-teal hover:text-teal"
+                                    >
+                                        <Eye className="h-3.5 w-3.5" />
+                                        View
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => openEdit(product)}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-navy hover:border-teal hover:text-teal"
+                                    >
+                                        <Edit3 className="h-3.5 w-3.5" />
+                                        Edit
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => void handleDelete(product.id)}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                                    >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                        Delete
+                                    </button>
                                 </div>
                             </div>
-                            <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
-                                <button
-                                    type="button"
-                                    onClick={() => openEdit(product)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-navy hover:border-teal hover:text-teal"
-                                >
-                                    <Edit3 className="h-3.5 w-3.5" />
-                                    Edit
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => void handleDelete(product.id)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                                >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                    Delete
-                                </button>
-                            </div>
+                        ))}
+                    </div>
+
+                    <PaginationBar
+                        page={page}
+                        totalPages={totalPages}
+                        total={total}
+                        limit={ITEMS_PER_PAGE}
+                        onPageChange={setPage}
+                    />
+                </>
+            )}
+
+            {/* Admin View Full Product Modal */}
+            {viewingProduct && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4">
+                    <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h2 className="text-base font-bold text-navy">
+                                {viewingProduct.name}
+                            </h2>
+                            <button
+                                type="button"
+                                onClick={() => setViewingProduct(null)}
+                                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
                         </div>
-                    ))}
+                        <div className="mt-4 space-y-4 text-xs">
+                            <div className="flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2">
+                                {viewingProduct.imageUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                        src={viewingProduct.imageUrl}
+                                        alt={viewingProduct.name}
+                                        className="max-h-full max-w-full object-contain"
+                                    />
+                                ) : (
+                                    <ShoppingBag className="h-10 w-10 text-slate-400" />
+                                )}
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="rounded-full bg-mint px-3 py-1 font-semibold text-teal">
+                                    {viewingProduct.category}
+                                </span>
+                                <span className="text-base font-bold text-navy tabular-nums">
+                                    ৳{viewingProduct.price.toLocaleString("en-BD")}
+                                </span>
+                            </div>
+                            <p className="text-sm text-navy-muted">
+                                {viewingProduct.shortDescription}
+                            </p>
+                            {viewingProduct.description && (
+                                <p className="text-xs leading-6 text-slate-600">
+                                    {viewingProduct.description}
+                                </p>
+                            )}
+                            <p className="text-[11px] text-slate-500">
+                                Stock: {viewingProduct.inStock ? "In Stock" : "Out of Stock"} •
+                                Status: {viewingProduct.isActive ? "Active" : "Hidden"} •
+                                Card Position: {viewingProduct.imagePosX}% X,{" "}
+                                {viewingProduct.imagePosY}% Y
+                            </p>
+                        </div>
+                    </div>
                 </div>
             )}
 
+            {/* Create / Edit Modal with Image Position Adjustment */}
             {modalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
                     <form
@@ -537,69 +646,124 @@ export default function AdminProductsCmsPage() {
                             </button>
                         </div>
                         <div className="mt-4 space-y-3 text-xs">
-                            {/* Cloudinary Image Upload */}
+                            {/* Cloudinary Upload + Live 16:10 Card Position Preview */}
                             <div>
-                                <label className="mb-1 block font-semibold text-navy">
-                                    Product Image
-                                </label>
-                                <div className="flex items-center gap-3">
-                                    <div className="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-border-clinical bg-canvas">
-                                        {imageUrl ? (
-                                            // eslint-disable-next-line @next/next/no-img-element
-                                            <img
-                                                src={imageUrl}
-                                                alt="Preview"
-                                                className="h-full w-full object-cover"
-                                            />
-                                        ) : (
-                                            <UploadCloud className="h-6 w-6 text-slate-400" />
-                                        )}
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <input
-                                            ref={fileInputRef}
-                                            type="file"
-                                            accept=".jpg,.jpeg,.png,.webp,.avif"
-                                            className="hidden"
-                                            onChange={(e) =>
-                                                void handleImageUpload(
-                                                    e.target.files?.[0] ?? null,
-                                                )
-                                            }
-                                        />
+                                <div className="mb-1.5 flex items-center justify-between">
+                                    <label className="font-semibold text-navy">
+                                        Product Image &amp; Card Position
+                                    </label>
+                                    {imageUrl && (
                                         <button
                                             type="button"
-                                            disabled={uploadingImage}
-                                            onClick={() => fileInputRef.current?.click()}
-                                            className="inline-flex items-center gap-1.5 rounded-lg border border-border-clinical bg-canvas px-3 py-1.5 font-semibold text-navy hover:border-teal disabled:opacity-60"
+                                            onClick={() => {
+                                                setImagePosX(50);
+                                                setImagePosY(50);
+                                            }}
+                                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal hover:underline"
                                         >
-                                            {uploadingImage ? (
-                                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                            ) : (
-                                                <UploadCloud className="h-3.5 w-3.5" />
-                                            )}
-                                            {uploadingImage
-                                                ? "Uploading..."
-                                                : imageUrl
-                                                  ? "Replace Image"
-                                                  : "Upload Image"}
+                                            <RotateCcw className="h-3 w-3" />
+                                            Reset Position
                                         </button>
-                                        {imageUrl && (
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setImageUrl("");
-                                                    setImagePublicId("");
-                                                }}
-                                                className="ml-2 text-rose-600 hover:underline"
-                                            >
-                                                Remove
-                                            </button>
-                                        )}
-                                        <p className="text-[11px] text-navy-muted">
-                                            JPG, PNG, WEBP, or AVIF (max 5 MB)
-                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-dashed border-border-clinical bg-ice">
+                                    {imageUrl ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                            src={imageUrl}
+                                            alt="Card framing preview"
+                                            style={{
+                                                objectPosition: `${imagePosX}% ${imagePosY}%`,
+                                            }}
+                                            className="h-full w-full object-cover"
+                                        />
+                                    ) : (
+                                        <div className="flex h-full w-full flex-col items-center justify-center text-slate-400">
+                                            <UploadCloud className="mb-1 h-7 w-7" />
+                                            <span>No image uploaded yet</span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {imageUrl && (
+                                    <div className="mt-2.5 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3">
+                                        <div>
+                                            <div className="mb-1 flex justify-between text-[11px] font-medium text-slate-600">
+                                                <span>Horizontal</span>
+                                                <span className="tabular-nums">{imagePosX}%</span>
+                                            </div>
+                                            <input
+                                                type="range"
+                                                min={0}
+                                                max={100}
+                                                value={imagePosX}
+                                                onChange={(e) =>
+                                                    setImagePosX(Number(e.target.value))
+                                                }
+                                                className="w-full accent-[#0D9488]"
+                                            />
+                                        </div>
+                                        <div>
+                                            <div className="mb-1 flex justify-between text-[11px] font-medium text-slate-600">
+                                                <span>Vertical</span>
+                                                <span className="tabular-nums">{imagePosY}%</span>
+                                            </div>
+                                            <input
+                                                type="range"
+                                                min={0}
+                                                max={100}
+                                                value={imagePosY}
+                                                onChange={(e) =>
+                                                    setImagePosY(Number(e.target.value))
+                                                }
+                                                className="w-full accent-[#0D9488]"
+                                            />
+                                        </div>
                                     </div>
+                                )}
+
+                                <div className="mt-2.5 flex items-center gap-2">
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept=".jpg,.jpeg,.png,.webp,.avif"
+                                        className="hidden"
+                                        onChange={(e) =>
+                                            void handleImageUpload(
+                                                e.target.files?.[0] ?? null,
+                                            )
+                                        }
+                                    />
+                                    <button
+                                        type="button"
+                                        disabled={uploadingImage}
+                                        onClick={() => fileInputRef.current?.click()}
+                                        className="inline-flex items-center gap-1.5 rounded-lg border border-border-clinical bg-canvas px-3 py-1.5 font-semibold text-navy hover:border-teal disabled:opacity-60"
+                                    >
+                                        {uploadingImage ? (
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                        ) : (
+                                            <UploadCloud className="h-3.5 w-3.5" />
+                                        )}
+                                        {uploadingImage
+                                            ? "Uploading..."
+                                            : imageUrl
+                                              ? "Replace Image"
+                                              : "Upload Image"}
+                                    </button>
+                                    {imageUrl && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setImageUrl("");
+                                                setImagePublicId("");
+                                            }}
+                                            className="text-rose-600 hover:underline"
+                                        >
+                                            Remove
+                                        </button>
+                                    )}
                                 </div>
                             </div>
 
@@ -647,6 +811,17 @@ export default function AdminProductsCmsPage() {
                                     rows={2}
                                     value={shortDescription}
                                     onChange={(e) => setShortDescription(e.target.value)}
+                                    className="w-full rounded-xl border border-border-clinical bg-canvas p-3 text-sm"
+                                />
+                            </div>
+                            <div>
+                                <label className="mb-1 block font-semibold text-navy">
+                                    Full Description (Optional)
+                                </label>
+                                <textarea
+                                    rows={2}
+                                    value={description}
+                                    onChange={(e) => setDescription(e.target.value)}
                                     className="w-full rounded-xl border border-border-clinical bg-canvas p-3 text-sm"
                                 />
                             </div>
