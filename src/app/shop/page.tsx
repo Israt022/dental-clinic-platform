@@ -19,6 +19,7 @@ interface PublicProduct {
 
 export default function ShopPage() {
   const [products, setProducts] = useState<PublicProduct[]>([]);
+  const [dbCategories, setDbCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState("All Products");
@@ -28,14 +29,21 @@ export default function ShopPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/public/products`, {
-        cache: "no-store",
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.message || "Failed to load oral-care catalog.");
+      const [prodRes, catRes] = await Promise.all([
+        fetch(`${API_URL}/public/products`, { cache: "no-store" }),
+        fetch(`${API_URL}/public/products/categories`, { cache: "no-store" }),
+      ]);
+      const prodJson = await prodRes.json();
+      const catJson = await catRes.json().catch(() => null);
+      if (!prodRes.ok || !prodJson.success) {
+        throw new Error(prodJson.message || "Failed to load oral-care catalog.");
       }
-      setProducts(Array.isArray(json.data) ? json.data : []);
+      setProducts(Array.isArray(prodJson.data) ? prodJson.data : []);
+      if (catRes.ok && catJson?.success && Array.isArray(catJson.data)) {
+        setDbCategories(
+          catJson.data.map((c: { name: string }) => c.name),
+        );
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load products.",
@@ -52,11 +60,14 @@ export default function ShopPage() {
   const categories = useMemo(
     () => [
       "All Products",
-      ...Array.from(new Set(products.map((p) => p.category))).sort((a, b) =>
-        a.localeCompare(b),
-      ),
+      ...Array.from(
+        new Set([
+          ...dbCategories,
+          ...products.map((p) => p.category),
+        ]),
+      ).sort((a, b) => a.localeCompare(b)),
     ],
-    [products],
+    [dbCategories, products],
   );
 
   const filtered = useMemo(() => {

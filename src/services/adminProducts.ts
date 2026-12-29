@@ -2,6 +2,16 @@ import { supabase } from "@/lib/supabase";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
+export interface AdminProductCategory {
+    id: string;
+    name: string;
+    slug: string;
+    description: string | null;
+    isActive: boolean;
+    createdAt: string;
+    updatedAt: string;
+}
+
 export interface AdminProductRecord {
     id: string;
     name: string;
@@ -11,6 +21,7 @@ export interface AdminProductRecord {
     description: string | null;
     price: number;
     imageUrl: string | null;
+    imagePublicId: string | null;
     inStock: boolean;
     isActive: boolean;
     displayOrder: number;
@@ -25,6 +36,7 @@ export interface ProductPayload {
     description?: string;
     price: number;
     imageUrl?: string;
+    imagePublicId?: string;
     inStock?: boolean;
     isActive?: boolean;
 }
@@ -40,6 +52,98 @@ async function getAdminToken(): Promise<string> {
     return session.access_token;
 }
 
+// --- Image Upload ---
+export async function uploadAdminProductImage(
+    file: File,
+): Promise<{ secureUrl: string; publicId: string }> {
+    const token = await getAdminToken();
+    const formData = new FormData();
+    formData.append("image", file);
+    const res = await fetch(`${API_URL}/admin/products/upload-image`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to upload product image.");
+    }
+    return json.data;
+}
+
+// --- Categories ---
+export async function getAdminProductCategories(): Promise<AdminProductCategory[]> {
+    const token = await getAdminToken();
+    const res = await fetch(`${API_URL}/admin/products/categories`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to load categories.");
+    }
+    return json.data;
+}
+
+export async function createAdminProductCategory(payload: {
+    name: string;
+    description?: string;
+}): Promise<AdminProductCategory> {
+    const token = await getAdminToken();
+    const res = await fetch(`${API_URL}/admin/products/categories`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to create category.");
+    }
+    return json.data;
+}
+
+export async function updateAdminProductCategory(
+    id: string,
+    payload: { name?: string; description?: string; isActive?: boolean },
+): Promise<AdminProductCategory> {
+    const token = await getAdminToken();
+    const res = await fetch(
+        `${API_URL}/admin/products/categories/${encodeURIComponent(id)}`,
+        {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(payload),
+        },
+    );
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to update category.");
+    }
+    return json.data;
+}
+
+export async function deleteAdminProductCategory(id: string): Promise<void> {
+    const token = await getAdminToken();
+    const res = await fetch(
+        `${API_URL}/admin/products/categories/${encodeURIComponent(id)}`,
+        {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` },
+        },
+    );
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to delete category.");
+    }
+}
+
+// --- Products ---
 export async function getAdminProducts(): Promise<AdminProductRecord[]> {
     const token = await getAdminToken();
     const res = await fetch(`${API_URL}/admin/products`, {
