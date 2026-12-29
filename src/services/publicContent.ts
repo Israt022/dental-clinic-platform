@@ -39,6 +39,7 @@ export async function getPublicFaqs(): Promise<CmsFaqItem[]> {
 export interface PublicPatientReview {
     id: string;
     patientName: string;
+    patientAvatar?: string | null;
     serviceTag: string | null;
     comment: string;
     rating: number;

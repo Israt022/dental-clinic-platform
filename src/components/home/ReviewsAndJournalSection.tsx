@@ -156,10 +156,29 @@ export function ReviewsAndJournalSection() {
                                         </p>
                                     </div>
 
-                                    <div className="mt-4 flex items-center justify-between border-t border-border-clinical pt-3 text-xs text-navy-muted/75">
-                                        <span className="font-semibold text-navy">
-                                            {review.patientName}
-                                        </span>
+                                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-border-clinical pt-3 text-xs text-navy-muted/75">
+                                        <div className="flex items-center gap-2.5">
+                                            {review.patientAvatar ? (
+                                                // eslint-disable-next-line @next/next/no-img-element
+                                                <img
+                                                    src={review.patientAvatar}
+                                                    alt={review.patientName}
+                                                    className="size-8 rounded-full border border-border-clinical object-cover"
+                                                />
+                                            ) : (
+                                                <span className="flex size-8 items-center justify-center rounded-full bg-mint text-[11px] font-bold text-teal">
+                                                    {review.patientName
+                                                        .trim()
+                                                        .split(/\s+/)
+                                                        .slice(0, 2)
+                                                        .map((p) => p[0]?.toUpperCase() ?? "")
+                                                        .join("") || "P"}
+                                                </span>
+                                            )}
+                                            <span className="font-semibold text-navy">
+                                                {review.patientName}
+                                            </span>
+                                        </div>
                                         <span>
                                             {new Date(review.createdAt).toLocaleDateString(
                                                 "en-GB",

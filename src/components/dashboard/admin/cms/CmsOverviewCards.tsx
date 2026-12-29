@@ -4,6 +4,7 @@ import {
     ClipboardCheck,
     FileText,
     MessageSquareQuote,
+    ShoppingBag,
     Stethoscope,
     Wallet,
 } from "lucide-react";
@@ -48,6 +49,14 @@ const cmsSections = [
         href: "/admin/cms/reviews",
         icon: MessageSquareQuote,
         badge: "CMS • Reviews",
+    },
+    {
+        title: "Shop Products",
+        description:
+            "Manage oral-care products, pricing, stock status, and visibility for the public /shop catalog.",
+        href: "/admin/cms/products",
+        icon: ShoppingBag,
+        badge: "CMS • Shop",
     },
 ] as const;
 
