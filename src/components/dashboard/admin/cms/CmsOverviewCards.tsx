@@ -3,6 +3,7 @@ import {
     ArrowRight,
     ClipboardCheck,
     FileText,
+    MessageSquareQuote,
     Stethoscope,
     Wallet,
 } from "lucide-react";
@@ -39,6 +40,14 @@ const cmsSections = [
         href: "/admin/cms/content",
         icon: FileText,
         badge: "P29 • S4",
+    },
+    {
+        title: "Patient Reviews",
+        description:
+            "Moderate verified patient reviews submitted from completed appointments before publishing to the Homepage.",
+        href: "/admin/cms/reviews",
+        icon: MessageSquareQuote,
+        badge: "CMS • Reviews",
     },
 ] as const;
 

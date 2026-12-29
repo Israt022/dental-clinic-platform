@@ -59,6 +59,130 @@ export default async function DoctorProfilePage({
   const doctor = DOCTORS.find((item) => item.slug === slug);
 
   if (!doctor) {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+    if (apiUrl) {
+      const res = await fetch(
+        `${apiUrl}/public/content/doctors/${encodeURIComponent(slug)}`,
+        { cache: "no-store" },
+      ).catch(() => null);
+      if (res?.ok) {
+        const json = await res.json();
+        const dbDoc = json?.data as {
+          id: string;
+          name: string;
+          avatar: string | null;
+          credentials: string | null;
+          specialty: string | null;
+          licenseNo: string | null;
+          yearsExperience: number | null;
+          bio: string | null;
+          languages: string[];
+          dentistBranches: {
+            branch: { id: string; name: string; address: string | null; phone: string | null };
+          }[];
+          beforeAfterCases: {
+            id: string;
+            title: string;
+            diagnosis: string | null;
+            treatmentDuration: string | null;
+            beforeImageUrl: string;
+            afterImageUrl: string;
+            consentRefId: string;
+            service: { name: string; category: string } | null;
+          }[];
+        };
+        if (dbDoc) {
+          return (
+            <main className="min-h-screen bg-ice py-12">
+              <div className="mx-auto max-w-5xl space-y-8 px-4 sm:px-6 lg:px-8">
+                <section className="rounded-2xl border border-border-clinical bg-canvas p-6 shadow-sm sm:p-8">
+                  <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+                    {dbDoc.avatar && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={dbDoc.avatar}
+                        alt={dbDoc.name}
+                        className="h-36 w-28 rounded-xl object-cover"
+                      />
+                    )}
+                    <div>
+                      <span className="rounded-full bg-mint px-3 py-1 text-xs font-semibold text-teal">
+                        {dbDoc.specialty ?? "Dental Specialist"}
+                      </span>
+                      <h1 className="mt-2 text-2xl font-bold text-navy sm:text-3xl">
+                        {dbDoc.name}
+                      </h1>
+                      {dbDoc.credentials && (
+                        <p className="mt-1 text-sm text-navy-muted">{dbDoc.credentials}</p>
+                      )}
+                      {dbDoc.licenseNo && (
+                        <p className="mt-1 text-xs text-navy-muted">
+                          Registration: {dbDoc.licenseNo}
+                        </p>
+                      )}
+                      {dbDoc.yearsExperience ? (
+                        <p className="mt-1 text-xs text-navy-muted">
+                          Experience: {dbDoc.yearsExperience} years
+                        </p>
+                      ) : null}
+                      {dbDoc.languages.length > 0 && (
+                        <p className="mt-1 text-xs text-navy-muted">
+                          Languages: {dbDoc.languages.join(", ")}
+                        </p>
+                      )}
+                      <Link
+                        href="/book"
+                        className="mt-4 inline-flex rounded-xl bg-teal px-4 py-2 text-xs font-semibold text-white hover:bg-teal-hover"
+                      >
+                        Book Appointment
+                      </Link>
+                    </div>
+                  </div>
+                  {dbDoc.bio && (
+                    <p className="mt-5 text-sm leading-7 text-navy-muted">{dbDoc.bio}</p>
+                  )}
+                </section>
+
+                {dbDoc.dentistBranches.length > 0 && (
+                  <section className="rounded-2xl border border-border-clinical bg-canvas p-6">
+                    <h2 className="text-lg font-bold text-navy">Clinic Branches</h2>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      {dbDoc.dentistBranches.map(({ branch }) => (
+                        <div
+                          key={branch.id}
+                          className="rounded-xl border border-border-clinical bg-ice p-4 text-xs"
+                        >
+                          <p className="font-bold text-navy">{branch.name}</p>
+                          {branch.address && (
+                            <p className="mt-1 text-navy-muted">{branch.address}</p>
+                          )}
+                          {branch.phone && (
+                            <p className="mt-1 text-navy-muted">{branch.phone}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {dbDoc.beforeAfterCases.length > 0 && (
+                  <section className="space-y-4">
+                    <h2 className="text-lg font-bold text-navy">
+                      Approved Clinical Cases
+                    </h2>
+                    <div className="grid gap-6 md:grid-cols-2">
+                      {dbDoc.beforeAfterCases.map((c) => (
+                        <BeforeAfterSlider key={c.id} item={c} />
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </div>
+            </main>
+          );
+        }
+      }
+    }
     notFound();
   }
 

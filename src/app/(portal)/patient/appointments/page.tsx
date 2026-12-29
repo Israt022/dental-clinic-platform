@@ -10,6 +10,7 @@ import {
     History,
     Plus,
     RefreshCw,
+    Star,
     XCircle,
 } from "lucide-react";
 
@@ -20,6 +21,11 @@ import {
     RescheduleDrawer,
     VisitSummaryModal,
 } from "@/components/dashboard/patient/AppointmentDrawers";
+import { WriteReviewModal } from "@/components/dashboard/patient/WriteReviewModal";
+import {
+    getMyPatientReviews,
+    type PatientReviewRecord,
+} from "@/services/patientReviews";
 import {
     cancelPatientAppointment,
     getPatientAppointments,
@@ -58,6 +64,22 @@ export default function PatientAppointmentsPage() {
         useState<PatientAppointment | null>(null);
     const [cancelAppointment, setCancelAppointment] =
         useState<PatientAppointment | null>(null);
+    const [reviewAppointment, setReviewAppointment] =
+        useState<PatientAppointment | null>(null);
+    const [myReviews, setMyReviews] = useState<PatientReviewRecord[]>([]);
+
+    const loadMyReviews = useCallback(async () => {
+        try {
+            const list = await getMyPatientReviews();
+            setMyReviews(list);
+        } catch {
+            // Non-blocking
+        }
+    }, []);
+
+    useEffect(() => {
+        void loadMyReviews();
+    }, [loadMyReviews]);
     const [summaryAppointment, setSummaryAppointment] =
         useState<PatientAppointment | null>(null);
 
@@ -295,19 +317,53 @@ export default function PatientAppointmentsPage() {
                 </div>
             ) : (
                 <div className="space-y-4">
-                    {activeList.map((appointment) => (
-                        <AppointmentCard
-                            key={appointment.id}
-                            appointment={appointment}
-                            variant={activeTab}
-                            onShowQr={(apt) => setQrAppointment(apt)}
-                            onReschedule={(apt) =>
-                                setRescheduleAppointment(apt)
-                            }
-                            onCancel={(apt) => setCancelAppointment(apt)}
-                            onViewSummary={(apt) => setSummaryAppointment(apt)}
-                        />
-                    ))}
+                    {activeList.map((appointment) => {
+                        const existingReview = myReviews.find(
+                            (r) => r.appointmentId === appointment.id,
+                        );
+                        const canReview =
+                            activeTab === "past" &&
+                            appointment.status === "Completed";
+                        return (
+                            <div key={appointment.id} className="space-y-2">
+                                <AppointmentCard
+                                    appointment={appointment}
+                                    variant={activeTab}
+                                    onShowQr={(apt) => setQrAppointment(apt)}
+                                    onReschedule={(apt) =>
+                                        setRescheduleAppointment(apt)
+                                    }
+                                    onCancel={(apt) => setCancelAppointment(apt)}
+                                    onViewSummary={(apt) =>
+                                        setSummaryAppointment(apt)
+                                    }
+                                />
+                                {canReview && (
+                                    <div className="flex flex-wrap items-center justify-end gap-2 px-1">
+                                        {existingReview ? (
+                                            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-navy">
+                                                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                                                Review Submitted ({existingReview.status})
+                                            </span>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setReviewAppointment(
+                                                        appointment,
+                                                    )
+                                                }
+                                                className="inline-flex items-center gap-1.5 rounded-xl bg-teal px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-hover"
+                                            >
+                                                <Star className="h-3.5 w-3.5" />
+                                                Write a Review
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
                 </div>
             )}
 
@@ -335,6 +391,23 @@ export default function PatientAppointmentsPage() {
                 appointment={summaryAppointment}
                 onClose={() => setSummaryAppointment(null)}
             />
+
+            {reviewAppointment && (
+                <WriteReviewModal
+                    appointmentId={reviewAppointment.id}
+                    serviceName={
+                        reviewAppointment.appointmentServices?.[0]
+                            ?.serviceName ??
+                        reviewAppointment.reason ??
+                        "Dental Visit"
+                    }
+                    dentistName={
+                        reviewAppointment.dentist?.name ?? "Dentist"
+                    }
+                    onClose={() => setReviewAppointment(null)}
+                    onSubmitted={loadMyReviews}
+                />
+            )}
         </div>
     );
 }
