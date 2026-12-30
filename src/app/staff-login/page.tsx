@@ -240,7 +240,7 @@ export default function StaffLoginPage() {
 
     return (
         <main className="flex min-h-screen bg-white">
-            <section className="flex w-full items-center justify-center px-5 py-12 sm:px-8 lg:min-h-screen lg:w-1/2">
+            <section className="flex min-h-screen w-full items-center justify-center px-5 py-12 sm:px-8 lg:min-h-screen lg:w-1/2 lg:justify-start lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))] lg:pr-8">
                 <div className="w-full max-w-md">
                     <Link
                         href="/"
