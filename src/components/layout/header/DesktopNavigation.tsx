@@ -125,18 +125,25 @@ export default function DesktopNavigation() {
                                                 </p>
 
                                                 <div className="space-y-1">
-                                                    {group.services.map((service) => (
-                                                        <Link
-                                                            key={service.id}
-                                                            href={`/services/${encodeURIComponent(
-                                                                service.slug,
-                                                            )}`}
-                                                            onClick={() => setIsOpen(false)}
-                                                            className="block rounded-lg px-2.5 py-2 text-xs font-medium text-navy-muted transition-colors hover:bg-ice hover:text-teal"
-                                                        >
-                                                            {service.name}
-                                                        </Link>
-                                                    ))}
+                                                    {group.services.map((service) => {
+                                                        const href = `/services/${encodeURIComponent(service.slug)}`;
+                                                        const isActive = pathname === href;
+
+                                                        return (
+                                                            <Link
+                                                                key={service.id}
+                                                                href={href}
+                                                                onClick={() => setIsOpen(false)}
+                                                                aria-current={isActive ? "page" : undefined}
+                                                                className={`block rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${isActive
+                                                                    ? "bg-ice text-teal"
+                                                                    : "text-navy-muted hover:bg-ice hover:text-teal"
+                                                                    }`}
+                                                            >
+                                                                {service.name}
+                                                            </Link>
+                                                        );
+                                                    })}
                                                 </div>
                                             </div>
                                         ))}
