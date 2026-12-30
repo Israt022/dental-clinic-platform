@@ -2,20 +2,28 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ChevronDown, ArrowRight } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+
 import {
     NAV_LINKS,
     SPECIALTY_GROUPS,
 } from "./header.data";
+
 import {
     getPublicDentalServices,
     type CmsDentalService,
 } from "@/services/cmsContent";
 
 export default function DesktopNavigation() {
+    const pathname = usePathname();
+
     const [services, setServices] = useState<CmsDentalService[]>([]);
     const [isOpen, setIsOpen] = useState(false);
+
+    const isTreatmentsActive =
+        pathname === "/services" || pathname.startsWith("/services/");
 
     useEffect(() => {
         let active = true;
@@ -47,6 +55,10 @@ export default function DesktopNavigation() {
     const linkClass =
         "inline-flex h-10 items-center justify-center whitespace-nowrap text-[13px] font-semibold leading-none text-navy-muted transition-colors hover:text-teal";
 
+    const isLinkActive = (href: string) =>
+        pathname === href ||
+        (href !== "/" && pathname.startsWith(`${href}/`));
+
     return (
         <nav
             aria-label="Main navigation"
@@ -61,11 +73,13 @@ export default function DesktopNavigation() {
                     type="button"
                     aria-expanded={isOpen}
                     aria-haspopup="true"
+                    aria-current={isTreatmentsActive ? "page" : undefined}
                     onClick={() => setIsOpen((value) => !value)}
-                    className={`${linkClass} gap-1.5 ${isOpen ? "text-teal" : ""
+                    className={`${linkClass} gap-1.5 ${isTreatmentsActive || isOpen ? "text-teal" : ""
                         }`}
                 >
                     Treatments
+
                     <ChevronDown
                         className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""
                             }`}
@@ -138,15 +152,21 @@ export default function DesktopNavigation() {
                 </AnimatePresence>
             </div>
 
-            {NAV_LINKS.map((link) => (
-                <Link
-                    key={link.href}
-                    href={link.href}
-                    className={linkClass}
-                >
-                    {link.label}
-                </Link>
-            ))}
+            {NAV_LINKS.map((link) => {
+                const active = isLinkActive(link.href);
+
+                return (
+                    <Link
+                        key={link.href}
+                        href={link.href}
+                        aria-current={active ? "page" : undefined}
+                        className={`${linkClass} ${active ? "text-teal" : ""
+                            }`}
+                    >
+                        {link.label}
+                    </Link>
+                );
+            })}
         </nav>
     );
 }
