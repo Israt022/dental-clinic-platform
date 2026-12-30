@@ -6,7 +6,7 @@ export default function ResetPasswordForm() {
     return (
         <section className="relative hidden min-h-screen overflow-hidden bg-navy lg:block">
             <Image
-                src="/images/auth/login.jpg"
+                src="/images/auth/login.png"
                 alt="Dental clinic care"
                 fill
                 priority

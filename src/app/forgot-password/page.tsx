@@ -72,7 +72,7 @@ export default function ForgotPasswordPage() {
             <div className="grid min-h-screen lg:grid-cols-2">
 
                 {/* Form Section */}
-                <section className="flex items-center justify-center px-5 py-12 sm:px-10 lg:px-16">
+                <section className="flex items-center justify-center px-5 py-12 sm:px-10 lg:px-8 lg:translate-x-4">
                     <div className="w-full max-w-md">
 
                         {/* Back to Login */}
