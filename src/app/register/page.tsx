@@ -163,7 +163,7 @@ export default function RegisterPage() {
         <main className="flex min-h-screen flex-col bg-white lg:flex-row">
 
             {/* Registration Form */}
-            <section className="flex min-h-screen w-full items-center justify-center px-5 py-10 sm:px-8 lg:w-1/2">
+            <section className="flex min-h-screen w-full items-center justify-center px-5 py-10 sm:px-8 lg:w-1/2 lg:justify-start lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))] lg:pr-8">
                 <div className="w-full max-w-lg">
 
                     {/* Mobile Logo */}
