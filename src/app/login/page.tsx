@@ -148,7 +148,7 @@ export default function LoginPage() {
             <LoginForm />
 
             {/* Right Side Login Form */}
-            <section className="flex min-h-screen w-full items-center justify-center px-5 py-12 sm:px-8 lg:w-1/2">
+            <section className="flex min-h-screen w-full items-center justify-center px-5 py-12 sm:px-8 lg:w-1/2 lg:pl-10 lg:pr-[max(2rem,calc((100vw-80rem)/2+2rem))]">
                 <div className="w-full max-w-md">
 
                     {/* Mobile Logo */}
