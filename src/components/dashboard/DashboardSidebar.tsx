@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { PanelLeftClose, PanelLeftOpen, Smile, X, ChevronDown } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, X, ChevronDown } from "lucide-react";
+import ClinicLogo from "@/components/layout/ClinicLogo";
 import { NavItem } from "./navigation/types";
 
 interface DashboardSidebarProps {
@@ -77,19 +78,21 @@ export default function DashboardSidebar({
         >
             {/* Brand */}
             <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-border-clinical px-4">
-                <Link
-                    href={items[0]?.href ?? "/"}
+                <div
                     onClick={onCloseMobile}
-                    className="flex min-h-11 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
+                    className={[
+                        "flex min-h-11 items-center rounded-xl",
+                        collapsed ? "md:w-full md:justify-center" : "",
+                    ].join(" ")}
                 >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-teal text-white">
-                        <Smile className="size-5" aria-hidden />
-                    </span>
-                    <span className={["leading-tight", collapsed ? "md:hidden" : ""].join(" ")}>
-                        <span className="block text-sm font-bold text-navy">Serene Dental</span>
-                        <span className="block text-xs font-medium text-navy-muted">Care Platform</span>
-                    </span>
-                </Link>
+                    <ClinicLogo
+                        className={
+                            collapsed
+                                ? "md:[&_img]:w-[44px]"
+                                : ""
+                        }
+                    />
+                </div>
                 <button
                     type="button"
                     onClick={onCloseMobile}
@@ -259,9 +262,9 @@ export default function DashboardSidebar({
                     onMouseEnter={showTip(collapsed ? "Expand" : "Collapse")}
                     onMouseLeave={hideTip}
                     className={[
-                        "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-navy-muted transition-colors hover:bg-ice hover:text-navy",
+                        "flex min-h-10 w-full items-center gap-2.5 rounded-xl border border-border-clinical bg-ice/80 px-3.5 py-2 text-xs font-semibold text-navy shadow-xs transition-colors hover:border-teal/40 hover:bg-mint hover:text-teal",
                         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal",
-                        collapsed ? "justify-center px-0" : "",
+                        collapsed ? "justify-center px-0" : "justify-center",
                     ].join(" ")}
                 >
                     {collapsed ? (
