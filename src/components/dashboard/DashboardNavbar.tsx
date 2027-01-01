@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { supabase } from "@/lib/supabase";
+import { NotificationBell } from "./NotificationBell";
 
 interface DashboardNavbarProps {
     title: string;
@@ -274,15 +275,7 @@ export default function DashboardNavbar({
             {/* Right section */}
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                 {/* Notifications */}
-                <button
-                    type="button"
-                    aria-label="Notifications"
-                    className={`${iconButton} relative border border-border-clinical`}
-                >
-                    <Bell className="size-[18px]" aria-hidden />
-
-                    <span className="absolute right-2.5 top-2.5 size-2 rounded-full bg-crimson ring-2 ring-canvas" />
-                </button>
+                <NotificationBell />
 
                 {/* Profile dropdown */}
                 <div ref={profileRef} className="relative">
