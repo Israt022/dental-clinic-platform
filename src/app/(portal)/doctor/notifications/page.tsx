@@ -3,7 +3,17 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { Bell, CalendarCheck, CheckCheck, ClipboardList, RefreshCw } from "lucide-react";
+import {
+  Bell,
+  CalendarCheck,
+  CalendarClock,
+  CalendarPlus,
+  CalendarX2,
+  CheckCheck,
+  ClipboardList,
+  RefreshCw,
+  UserCheck,
+} from "lucide-react";
 import {
   getNotifications,
   markAllNotificationsRead,
@@ -13,6 +23,26 @@ import {
 import { PaginationBar } from "@/components/shared/PaginationBar";
 
 const LIMIT = 15;
+
+function renderNotificationIcon(type: string) {
+  switch (type) {
+    case "APPOINTMENT_CANCELLED":
+      return <CalendarX2 className="h-4 w-4 text-crimson" />;
+    case "PATIENT_CHECKED_IN":
+      return <UserCheck className="h-4 w-4 text-emerald-600" />;
+    case "TREATMENT_PLAN_RESPONSE":
+      return <ClipboardList className="h-4 w-4 text-teal" />;
+    case "SCHEDULE_UPDATE":
+      return <CalendarClock className="h-4 w-4 text-amber-600" />;
+    case "NEW_FOLLOW_UP_APPOINTMENT":
+      return <CalendarPlus className="h-4 w-4 text-teal" />;
+    default:
+      if (type.includes("TREATMENT")) {
+        return <ClipboardList className="h-4 w-4 text-teal" />;
+      }
+      return <CalendarCheck className="h-4 w-4 text-teal" />;
+  }
+}
 
 export default function DoctorNotificationsPage() {
   const router = useRouter();
@@ -137,12 +167,8 @@ export default function DoctorNotificationsPage() {
                     : "border-border-clinical bg-white"
                 }`}
               >
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ice text-teal">
-                  {item.type.includes("TREATMENT") ? (
-                    <ClipboardList className="h-4 w-4" />
-                  ) : (
-                    <CalendarCheck className="h-4 w-4" />
-                  )}
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ice">
+                  {renderNotificationIcon(item.type)}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">

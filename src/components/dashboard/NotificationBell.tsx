@@ -3,7 +3,17 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, CalendarCheck, CheckCheck, ClipboardList, Loader2 } from "lucide-react";
+import {
+  Bell,
+  CalendarCheck,
+  CalendarClock,
+  CalendarPlus,
+  CalendarX2,
+  CheckCheck,
+  ClipboardList,
+  Loader2,
+  UserCheck,
+} from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import {
   getNotifications,
@@ -25,10 +35,23 @@ function formatRelativeTime(iso: string) {
 }
 
 function renderTypeIcon(type: string) {
-  if (type.includes("TREATMENT")) {
-    return <ClipboardList className="h-4 w-4 text-teal" />;
+  switch (type) {
+    case "APPOINTMENT_CANCELLED":
+      return <CalendarX2 className="h-4 w-4 text-crimson" />;
+    case "PATIENT_CHECKED_IN":
+      return <UserCheck className="h-4 w-4 text-emerald-600" />;
+    case "TREATMENT_PLAN_RESPONSE":
+      return <ClipboardList className="h-4 w-4 text-teal" />;
+    case "SCHEDULE_UPDATE":
+      return <CalendarClock className="h-4 w-4 text-amber-600" />;
+    case "NEW_FOLLOW_UP_APPOINTMENT":
+      return <CalendarPlus className="h-4 w-4 text-teal" />;
+    default:
+      if (type.includes("TREATMENT")) {
+        return <ClipboardList className="h-4 w-4 text-teal" />;
+      }
+      return <CalendarCheck className="h-4 w-4 text-teal" />;
   }
-  return <CalendarCheck className="h-4 w-4 text-teal" />;
 }
 
 export function NotificationBell() {
